@@ -227,6 +227,24 @@
   .timer-num{ font-size:13px; font-weight:800; color:var(--muted); min-width:44px; text-align:right; font-variant-numeric:tabular-nums; }
   .timer-num.low{ color:var(--red); }
   .timer-num:empty{ display:none; }
+  /* 背词进行中随时切换模式：顶部常显三段控件，不用退出 */
+  .mode-switch{
+    display:flex; gap:4px; margin-top:12px; padding:4px;
+    background:var(--card); backdrop-filter:blur(14px) saturate(1.15); -webkit-backdrop-filter:blur(14px) saturate(1.15);
+    border:1px solid var(--line); border-radius:14px;
+  }
+  .mode-switch button{
+    flex:1; min-width:0; display:flex; align-items:center; justify-content:center; gap:6px;
+    min-height:42px; padding:8px 4px; border:0; border-radius:10px; background:transparent;
+    color:var(--muted); font-size:15px; font-weight:700; cursor:pointer; white-space:nowrap;
+  }
+  .mode-switch svg{ width:18px; height:18px; flex:none; }
+  .mode-switch button.on{
+    background:linear-gradient(145deg, var(--sky) 0%, var(--blue) 65%); color:#fff;
+    box-shadow:0 8px 18px -10px rgba(10,123,255,.7);
+  }
+  .mode-note{ text-align:center; font-size:13px; color:var(--blue-d); font-weight:600; margin-top:8px; }
+  .mode-note:empty{ display:none; }
 
   .word-card{
     background:var(--card); backdrop-filter:blur(14px) saturate(1.15); -webkit-backdrop-filter:blur(14px) saturate(1.15); border:1px solid var(--line); border-radius:24px; box-shadow:var(--shadow);
@@ -642,6 +660,9 @@ var IC = {
 var app = document.getElementById("app");
 var timers = [];
 function clearTimers(){ timers.forEach(function(t){ clearInterval(t); clearTimeout(t); }); timers = []; }
+var studyRevealed = false;   /* 当前词答案已揭晓/已判定：切模式不重答这个词，之后生效 */
+var stopActiveVoice = null;  /* 进行中的语音识别，切换/退出时先停掉 */
+function stopVoice(){ if (stopActiveVoice){ var f = stopActiveVoice; stopActiveVoice = null; try{ f(); }catch(e){} } }
 function scrollTop(){ window.scrollTo(0, 0); }
 var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -692,7 +713,7 @@ var FEEDBACK_TEMPLATE =
   "3. 判定准不准（答对被判错的词）：\n" +
   "4. 词库对不对（释义有错的词）：\n" +
   "5. 正式版49元/年愿意付吗：\n" +
-  "我用的模式（语音/键盘/自评）：\n" +
+  "我用的模式（语音/打字/自评）：\n" +
   "我的手机和浏览器：";
 function feedbackHtml(id){
   return '<section class="feedback" id="' + id + '">' +
@@ -731,7 +752,7 @@ function bindFeedback(){
 /* ---------------- 首页 ---------------- */
 var MODES = [
   { id:"voice", name:"语音", ic:IC.mic, desc:"按住按钮说出中文意思，松开就核对。手不用碰键盘，最快。" },
-  { id:"keyboard", name:"键盘", ic:IC.keys, desc:"打字输入中文意思，停下来自动核对。哪个浏览器都能用。" },
+  { id:"keyboard", name:"打字", ic:IC.keys, desc:"打字输入中文意思，停下来自动核对。哪个浏览器都能用。" },
   { id:"self", name:"自评", ic:IC.eye, desc:"先想意思，再看中文，自己点认识 / 不认识，点完立刻下一个。" }
 ];
 function viewHome(){
@@ -814,7 +835,7 @@ function viewHome(){
 
     '<section class="card">' +
       "<h2>答题模式</h2>" +
-      '<div class="h2sub">三种都试试，反馈时告诉我你最后用哪个</div>' +
+      '<div class="h2sub">背到一半也能随时换，三种都试试，反馈时告诉我你最后用哪个</div>' +
       '<div class="modes">' + MODES.map(function(m){
         var tag = "";
         if (m.id === "voice") tag = SR ? '<span class="tag">最快</span>' : '<span class="tag warn">这个浏览器不支持</span>';
@@ -850,7 +871,7 @@ function viewHome(){
       "<ul>" +
         "<li><div><b>完整天津 3500</b> <span>— 每天 20 分钟，30 天背完</span></div></li>" +
         "<li><div><b>账号 + 云端进度</b> <span>— 换手机、换浏览器，进度都在，更新不清零</span></div></li>" +
-        "<li><div><b>语音 / 键盘 / 自评，生词本，自动复习</b> <span>— 就是你现在试的这套，错过的自动回来</span></div></li>" +
+        "<li><div><b>语音 / 打字 / 自评，生词本，自动复习</b> <span>— 就是你现在试的这套，错过的自动回来</span></div></li>" +
       "</ul>" +
       '<div class="price-row">' +
         '<div class="price"><b>9.9<small> 元/月</small></b><span>先试一个月</span></div>' +
@@ -893,7 +914,7 @@ function viewHome(){
 
 /* ---------------- 背词 ---------------- */
 function viewStudy(){
-  clearTimers();
+  clearTimers(); stopVoice(); studyRevealed = false;
   var batch = S.batch;
   if (!batch || !batch.items.length) return viewHome();
   if (batch.pos >= batch.items.length) return viewFinish();
@@ -901,7 +922,6 @@ function viewStudy(){
   if (!view){ batch.pos++; save(); return viewStudy(); }
   var pos = batch.pos, total = batchTotal(batch), cleared = clearedCount(batch);
   var rep = batch.items[pos].rep || 0;
-  var modeName = { voice:"语音", keyboard:"键盘", self:"自评" }[S.mode];
   var badges = "";
   if (rep) badges += '<span class="badge review">答错过 · 第 ' + (rep + 1) + " 次出现</span>";
   if (view.isCustom) badges += '<span class="badge custom">生词本</span>';
@@ -921,9 +941,14 @@ function viewStudy(){
   app.innerHTML = '<div class="study">' +
     '<div class="study-top">' +
       '<button class="quit" id="quit">' + IC.back + "先到这里</button>" +
-      '<div class="study-meta">第 ' + batch.day + " 天 · " + modeName + '模式<br>已过关 <b>' + cleared + "</b> / " + total + " 词</div>" +
+      '<div class="study-meta">第 ' + batch.day + ' 天<br>已过关 <b>' + cleared + "</b> / " + total + " 词</div>" +
     "</div>" +
     '<div class="pbar"><i style="width:' + (total ? Math.round(cleared / total * 100) : 0) + '%"></i></div>' +
+    '<div class="mode-switch" role="group" aria-label="答题模式，背的时候随时切换">' + MODES.map(function(m){
+      return '<button data-study-mode="' + m.id + '" class="' + (S.mode === m.id ? "on" : "") +
+        '" aria-pressed="' + (S.mode === m.id) + '">' + m.ic + m.name + "</button>";
+    }).join("") + "</div>" +
+    '<div class="mode-note" id="mode-note" aria-live="polite"></div>' +
     '<div class="timer-wrap"><div class="timerbar"><i id="timerbar"></i></div><div class="timer-num" id="timer-num"></div></div>' +
     '<section class="word-card">' +
       '<div class="word-badges">' + badges + "</div>" +
@@ -936,26 +961,37 @@ function viewStudy(){
     '<div class="answer-area">' + action + "</div>" +
     '<div class="study-foot">' +
       '<button class="btn ghost" id="prev"' + (pos === 0 ? " disabled" : "") + ">返回上一个</button>" +
-      '<button class="btn ghost" id="switch-mode">换模式</button>' +
     "</div>" +
-    '<div id="mode-switch"></div>' +
   "</div>";
 
-  document.getElementById("quit").onclick = function(){ clearTimers(); stopSpeech(); viewHome(); };
+  document.getElementById("quit").onclick = function(){ clearTimers(); stopVoice(); stopSpeech(); viewHome(); };
   document.getElementById("prev").onclick = function(){
     if (S.batch.pos > 0){ S.batch.pos--; save(); clearTimers(); viewStudy(); }
   };
   document.getElementById("speak").onclick = function(){ speak(view.word); };
-  document.getElementById("switch-mode").onclick = function(){
-    clearTimers();
-    document.getElementById("mode-switch").innerHTML =
-      '<div class="row" style="margin-top:10px">' + MODES.map(function(m){
-        return '<button class="btn ' + (S.mode === m.id ? "" : "ghost") + ' small" data-switch="' + m.id + '" style="flex:1;padding:13px 6px">' + m.name + "</button>";
-      }).join("") + "</div>";
-    document.querySelectorAll("[data-switch]").forEach(function(b){
-      b.onclick = function(){ S.mode = b.dataset.switch; save(); viewStudy(); };
-    });
-  };
+  /* 背词进行中切模式：当前词和进度都不动（pos/批次/已过关数原样），
+     计时按新模式重新开始（打字重新倒计时、语音按住才计时、自评不计时）。
+     答案已经揭晓的词不重答：只换设置，接下来按新模式背。 */
+  document.querySelectorAll("[data-study-mode]").forEach(function(b){
+    b.onclick = function(){
+      var next = b.dataset.studyMode;
+      if (next === S.mode) return;
+      S.mode = next; save();
+      if (studyRevealed){
+        document.querySelectorAll("[data-study-mode]").forEach(function(x){
+          var on = x.dataset.studyMode === next;
+          x.classList.toggle("on", on);
+          x.setAttribute("aria-pressed", String(on));
+        });
+        var nm = MODES.filter(function(m){ return m.id === next; })[0].name;
+        document.getElementById("mode-note").textContent =
+          "已切到" + nm + "模式，接下来都按这个背；当前词的结果不变。";
+        return;
+      }
+      clearTimers(); stopVoice(); stopSpeech();
+      viewStudy(); /* 同一个 pos 重新渲染：当前词保留，进度不丢 */
+    };
+  });
 
   if (S.mode === "self") setupSelf(view, pos);
   else if (S.mode === "keyboard") setupKeyboard(view, pos);
@@ -998,13 +1034,14 @@ function startCountdown(onTimeout, label){
 }
 
 function nextWord(){
-  clearTimers(); stopSpeech();
+  clearTimers(); stopVoice(); stopSpeech();
   S.batch.pos++; save();
   if (S.batch.pos >= S.batch.items.length) viewFinish();
   else viewStudy();
 }
 
 function showResult(view, pos, answerText, r){
+  studyRevealed = true;
   var rec = recordAnswer(view, pos, r.pass);
   var box = document.getElementById("result");
   if (!box) return;
@@ -1051,6 +1088,7 @@ function setupSelf(view, pos){
   if (bar) bar.style.width = "0%";
   if (num) num.textContent = "自评";
   document.getElementById("reveal").onclick = function(){
+    studyRevealed = true;
     this.style.display = "none";
     var last = pos + 1 >= S.batch.items.length;
     document.getElementById("self-area").innerHTML =
@@ -1096,14 +1134,18 @@ function setupVoice(view, pos){
     btn.disabled = true;
     btnText.textContent = "语音用不了";
     document.getElementById("result").innerHTML =
-      '<div class="notice">微信内置浏览器和部分手机浏览器没有语音识别，<b>Chrome 上语音最好</b>，iPhone Safari 有时也不稳。这不是你的问题——先切到键盘或自评背，流程一模一样，反馈时告诉我你用的什么浏览器。</div>' +
-      '<div class="row"><button class="btn" id="to-keys">切到键盘模式</button><button class="btn ghost" id="to-self">切到自评</button></div>';
+      '<div class="notice">微信内置浏览器和部分手机浏览器没有语音识别，<b>Chrome 上语音最好</b>，iPhone Safari 有时也不稳。这不是你的问题——先切到打字或自评背，流程一模一样，反馈时告诉我你用的什么浏览器。</div>' +
+      '<div class="row"><button class="btn" id="to-keys">切到打字模式</button><button class="btn ghost" id="to-self">切到自评</button></div>';
     document.getElementById("to-keys").onclick = function(){ S.mode = "keyboard"; save(); viewStudy(); };
     document.getElementById("to-self").onclick = function(){ S.mode = "self"; save(); viewStudy(); };
     return;
   }
 
   var rec = null, heard = "", lastSound = 0, done = false, listening = false, cd = null, failed = false;
+  stopActiveVoice = function(){
+    listening = false; done = true;
+    try{ if (rec) rec.stop(); }catch(e){}
+  };
 
   function finish(){
     if (done || failed) return; done = true;
@@ -1125,7 +1167,7 @@ function setupVoice(view, pos){
     btn.classList.remove("rec"); btn.disabled = true; btnText.textContent = "语音没起来";
     transcript.textContent = msg;
     document.getElementById("result").innerHTML =
-      '<div class="row"><button class="btn" id="to-keys2">切到键盘模式</button><button class="btn ghost" id="retry">再试一次语音</button></div>';
+      '<div class="row"><button class="btn" id="to-keys2">切到打字模式</button><button class="btn ghost" id="retry">再试一次语音</button></div>';
     document.getElementById("to-keys2").onclick = function(){ S.mode = "keyboard"; save(); viewStudy(); };
     document.getElementById("retry").onclick = function(){ viewStudy(); };
   }
@@ -1151,17 +1193,17 @@ function setupVoice(view, pos){
     };
     rec.onerror = function(ev){
       if (ev.error === "not-allowed" || ev.error === "service-not-allowed")
-        fail("麦克风没打开。在浏览器设置里允许这个页面用麦克风，或者先切键盘背。");
+        fail("麦克风没打开。在浏览器设置里允许这个页面用麦克风，或者先切打字背。");
       else if (ev.error === "audio-capture")
-        fail("没找到麦克风。先切键盘背，反馈时告诉我你的设备。");
+        fail("没找到麦克风。先切打字背，反馈时告诉我你的设备。");
       else if (ev.error === "network")
-        fail("语音识别要联网，刚才网络没通。再试一次，或者切键盘。");
+        fail("语音识别要联网，刚才网络没通。再试一次，或者切打字。");
       /* no-speech / aborted：交给静默超时处理 */
     };
     rec.onend = function(){
       if (listening && !done && !failed){ try{ rec.start(); }catch(e){} }
     };
-    try{ rec.start(); }catch(err){ fail("语音没启动起来。再试一次，或者切键盘背。"); }
+    try{ rec.start(); }catch(err){ fail("语音没启动起来。再试一次，或者切打字背。"); }
   }
   function release(){
     if (listening && !done && !failed) finish();
@@ -1202,7 +1244,7 @@ function viewFinish(){
   app.innerHTML = topbar() +
   '<div class="page">' +
     '<section class="card finish-hero">' +
-      '<div class="muted" style="font-weight:700">第 ' + day + " 天" + (day === 7 ? " · 总复习" : "") + " · " + { voice:"语音", keyboard:"键盘", self:"自评" }[S.mode] + "模式</div>" +
+      '<div class="muted" style="font-weight:700">第 ' + day + " 天" + (day === 7 ? " · 总复习" : "") + " · " + { voice:"语音", keyboard:"打字", self:"自评" }[S.mode] + "模式</div>" +
       '<div class="big" style="margin-top:8px">' + headline + "</div>" +
       '<div class="score">' +
         "<div><b>" + right + "</b><span>一次就过</span></div>" +
