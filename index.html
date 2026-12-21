@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="light" />
-<meta name="theme-color" content="#d9e9f7" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#d9e9f7" />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#05182f" />
 <meta name="description" content="FastVocab 试用版：用最短的时间，背最多的单词。每天 20 分钟，30 天背完天津高考 3500 词。试用版 200 词免费体验。" />
 <link rel="icon" href="data:," />
 <title>FastVocab 试用版 · 200词体验</title>
@@ -15,8 +16,8 @@
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   :root{
-    color-scheme: light;
-    /* 与正式版、FastVocab 头像一致：苹果冰川蓝冷调——雾感浅冰川蓝底、磨砂白、天蓝/蔚蓝点缀、深蓝只做标题。始终浅色，不随系统深色模式变化 */
+    color-scheme: light dark;
+    /* 与正式版、FastVocab 头像一致：苹果冰川蓝冷调——雾感浅冰川蓝底、磨砂白、天蓝/蔚蓝点缀、深蓝只做标题。跟随系统：浅色冰川蓝，深色见下方深海军蓝 */
     --bg:#d9e9f7; --bg-2:#bcd8f2; --card:rgba(255,255,255,.88); --card-solid:#f8fcff;
     --ink:#0a2e5c; --muted:#4c6a8a; --faint:#7c97b3;
     --line:rgba(47,155,232,.22); --blue:#0b74e0; --blue-d:#075fb8; --blue-soft:#e3f0fc;
@@ -27,7 +28,21 @@
     --shadow:0 1px 2px rgba(10,64,120,.05), 0 14px 34px -20px rgba(10,80,150,.35);
     --nav:rgba(248,252,255,.88);
   }
-  html{ -webkit-text-size-adjust:100%; background:#d9e9f7; }
+  @media (prefers-color-scheme: dark){
+    :root{
+      /* 深色模式：同一套冰川蓝压暗——深海军蓝底、深蓝卡片、冰蓝文字，按钮保持天蓝/蔚蓝 */
+      --bg:#05182f; --bg-2:#082646; --card:rgba(13,45,82,.88); --card-solid:#0e325c;
+      --ink:#edf5ff; --muted:#a9c3de; --faint:#8aabc9;
+      --line:rgba(112,178,240,.26); --blue:#1283e8; --blue-d:#74bdf8; --blue-soft:#123d6e;
+      --deep:#0e325c; --deep-2:#1283e8; --sky:#2f9be8; --sky-ink:#eaf4ff;
+      --red:#f06458; --red-soft:#38202e; --notice:#0e355f; --notice-line:#2b6aa8; --notice-ink:#aed6fa;
+      --panel-1:#123f70; --panel-2:#0c2f59; --panel-ink:#f0f7ff; --panel-muted:#b3cbe4; --panel-faint:#9ab6d3;
+      --panel-line:rgba(112,178,240,.30); --panel-accent:#71bcf7;
+      --shadow:0 1px 2px rgba(0,0,0,.25), 0 14px 34px -20px rgba(0,0,0,.65);
+      --nav:rgba(5,22,42,.90);
+    }
+  }
+  html{ -webkit-text-size-adjust:100%; background:var(--bg); }
   body{
     margin:0; background:linear-gradient(165deg, var(--bg) 0%, var(--bg-2) 55%, var(--bg) 100%) fixed; color:var(--ink);
     font-family:-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
