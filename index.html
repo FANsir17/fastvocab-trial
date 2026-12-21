@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="light dark" />
+<meta name="color-scheme" content="light" />
+<meta name="theme-color" content="#d9e9f7" />
 <meta name="description" content="FastVocab 试用版：用最短的时间，背最多的单词。每天 20 分钟，30 天背完天津高考 3500 词。试用版 200 词免费体验。" />
 <link rel="icon" href="data:," />
 <title>FastVocab 试用版 · 200词体验</title>
@@ -14,7 +15,8 @@
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   :root{
-    /* 与 FastVocab 头像一致：苹果冰川蓝冷调——雾感浅冰川蓝底、磨砂白、天蓝/蔚蓝点缀、深蓝只做标题 */
+    color-scheme: light;
+    /* 与正式版、FastVocab 头像一致：苹果冰川蓝冷调——雾感浅冰川蓝底、磨砂白、天蓝/蔚蓝点缀、深蓝只做标题。始终浅色，不随系统深色模式变化 */
     --bg:#d9e9f7; --bg-2:#bcd8f2; --card:rgba(255,255,255,.88); --card-solid:#f8fcff;
     --ink:#0a2e5c; --muted:#4c6a8a; --faint:#7c97b3;
     --line:rgba(47,155,232,.22); --blue:#0b74e0; --blue-d:#075fb8; --blue-soft:#e3f0fc;
@@ -25,20 +27,7 @@
     --shadow:0 1px 2px rgba(10,64,120,.05), 0 14px 34px -20px rgba(10,80,150,.35);
     --nav:rgba(248,252,255,.88);
   }
-  @media (prefers-color-scheme: dark){
-    :root{
-      /* 深色下同一冰川蓝冷调：深冰蓝底、雾蓝卡片、天蓝点缀 */
-      --bg:#0a1c33; --bg-2:#0d2a4d; --card:rgba(20,44,74,.88); --card-solid:#142c4a;
-      --ink:#eaf4fe; --muted:#a9c6e2; --faint:#7c9cbd;
-      --line:rgba(47,155,232,.28); --blue:#0a7bff; --blue-d:#6fc0ff; --blue-soft:#14365e;
-      --deep:#eaf4fe; --deep-2:#0a7bff; --sky:#5db6f5; --sky-ink:#06264f;
-      --red:#ff6b5e; --red-soft:#3a1a16; --notice:#123058; --notice-line:#2f6da8; --notice-ink:#b3dcff;
-      --panel-1:#163d6b; --panel-2:#102c50; --panel-ink:#eef7ff; --panel-muted:#c2dcf5; --panel-faint:#9cc2e6;
-      --panel-line:rgba(93,182,245,.30); --panel-accent:#6fc0ff;
-      --shadow:none; --nav:rgba(10,28,51,.92);
-    }
-  }
-  html{ -webkit-text-size-adjust:100%; }
+  html{ -webkit-text-size-adjust:100%; background:#d9e9f7; }
   body{
     margin:0; background:linear-gradient(165deg, var(--bg) 0%, var(--bg-2) 55%, var(--bg) 100%) fixed; color:var(--ink);
     font-family:-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
