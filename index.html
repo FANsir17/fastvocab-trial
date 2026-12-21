@@ -1,0 +1,1333 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="description" content="FastVocab 试用版：用最短的时间，背最多的单词。每天 20 分钟，30 天背完天津高考 3500 词。试用版 200 词免费体验。" />
+<link rel="icon" href="data:," />
+<title>FastVocab 试用版 · 200词体验</title>
+<style>
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+  body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+</style>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root{
+    /* 与 FastVocab 头像一致：苹果冰川蓝冷调——雾感浅冰川蓝底、磨砂白、天蓝/蔚蓝点缀、深蓝只做标题 */
+    --bg:#d9e9f7; --bg-2:#bcd8f2; --card:rgba(255,255,255,.88); --card-solid:#f8fcff;
+    --ink:#0a2e5c; --muted:#4c6a8a; --faint:#7c97b3;
+    --line:rgba(47,155,232,.22); --blue:#0b74e0; --blue-d:#075fb8; --blue-soft:#e3f0fc;
+    --deep:#0a2e5c; --deep-2:#0b74e0; --sky:#2f9be8; --sky-ink:#06264f;
+    --red:#d92d20; --red-soft:#fdeceb; --notice:#e6f3fe; --notice-line:#9ecdf2; --notice-ink:#07548f;
+    --panel-1:#bcd8f2; --panel-2:#e8f3fd; --panel-ink:#0a2e5c; --panel-muted:#33597f; --panel-faint:#3d648c;
+    --panel-line:rgba(47,155,232,.30); --panel-accent:#075fb8;
+    --shadow:0 1px 2px rgba(10,64,120,.05), 0 14px 34px -20px rgba(10,80,150,.35);
+    --nav:rgba(248,252,255,.88);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      /* 深色下同一冰川蓝冷调：深冰蓝底、雾蓝卡片、天蓝点缀 */
+      --bg:#0a1c33; --bg-2:#0d2a4d; --card:rgba(20,44,74,.88); --card-solid:#142c4a;
+      --ink:#eaf4fe; --muted:#a9c6e2; --faint:#7c9cbd;
+      --line:rgba(47,155,232,.28); --blue:#0a7bff; --blue-d:#6fc0ff; --blue-soft:#14365e;
+      --deep:#eaf4fe; --deep-2:#0a7bff; --sky:#5db6f5; --sky-ink:#06264f;
+      --red:#ff6b5e; --red-soft:#3a1a16; --notice:#123058; --notice-line:#2f6da8; --notice-ink:#b3dcff;
+      --panel-1:#163d6b; --panel-2:#102c50; --panel-ink:#eef7ff; --panel-muted:#c2dcf5; --panel-faint:#9cc2e6;
+      --panel-line:rgba(93,182,245,.30); --panel-accent:#6fc0ff;
+      --shadow:none; --nav:rgba(10,28,51,.92);
+    }
+  }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0; background:linear-gradient(165deg, var(--bg) 0%, var(--bg-2) 55%, var(--bg) 100%) fixed; color:var(--ink);
+    font-family:-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    font-size:16px; line-height:1.55;
+  }
+  #app{ max-width:1020px; margin:0 auto; padding:18px 16px 118px; }
+  button{ font-family:inherit; }
+  h1,h2,h3{ margin:0; letter-spacing:-.01em; }
+  .muted{ color:var(--muted); font-size:14px; }
+  .latin{ font-family:-apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:2px 2px 16px; }
+  .logo{ font-size:24px; font-weight:800; letter-spacing:-.035em; }
+  .logo .v{ color:var(--blue); }
+  .logo .bolt{ display:inline-block; vertical-align:-2px; margin-right:6px; color:var(--blue); }
+  .trial-pill{
+    font-size:12.5px; font-weight:700; color:var(--notice-ink); background:var(--notice);
+    border:1px solid var(--notice-line); padding:3px 10px; border-radius:99px; white-space:nowrap;
+  }
+  .topbar .sp{ flex:1; }
+  .topbar .daytag{ font-size:13px; color:var(--muted); font-weight:600; white-space:nowrap; }
+
+  /* ---------- 首页布局 ---------- */
+  .home-grid{ display:grid; grid-template-columns:1fr; gap:14px; }
+  .hero{
+    background:linear-gradient(150deg, var(--panel-1) 0%, var(--panel-2) 62%, var(--card-solid) 115%);
+    color:var(--panel-ink); border:1px solid var(--panel-line); border-radius:22px; padding:26px 24px 22px; position:relative; overflow:hidden;
+  }
+  .hero h1{ font-size:clamp(30px,7.4vw,44px); line-height:1.14; font-weight:800; letter-spacing:-.02em; }
+  .hero h1 em{ font-style:normal; color:var(--panel-accent); }
+  .hero .slogan{ margin:14px 0 0; font-size:clamp(18px,4.6vw,22px); font-weight:800; color:var(--panel-accent); letter-spacing:.01em; line-height:1.4; }
+  .hero .lede{ margin:10px 0 0; color:var(--panel-muted); font-size:15.5px; max-width:34em; }
+  .hero-stats{ display:flex; gap:0; margin-top:22px; border-top:1px solid var(--panel-line); padding-top:16px; }
+  .hero-stats div{ flex:1; min-width:0; }
+  .hero-stats div + div{ border-left:1px solid var(--panel-line); padding-left:16px; }
+  .hero-stats b{ display:block; font-size:26px; font-weight:800; letter-spacing:-.02em; line-height:1.1; }
+  .hero-stats b small{ font-size:14px; font-weight:700; color:var(--panel-accent); }
+  .hero-stats span{ font-size:12.5px; color:var(--panel-faint); }
+
+  .card{ background:var(--card); backdrop-filter:blur(14px) saturate(1.15); -webkit-backdrop-filter:blur(14px) saturate(1.15); border:1px solid var(--line); border-radius:20px; padding:20px; box-shadow:var(--shadow); }
+  .card h2{ font-size:18px; font-weight:800; }
+  .card .h2sub{ color:var(--muted); font-size:13.5px; margin-top:2px; }
+
+  .cycle{ display:flex; align-items:center; gap:6px; margin:14px 0 4px; }
+  .cycle .d{
+    flex:1; text-align:center; font-size:12.5px; font-weight:700; color:var(--faint);
+    padding:7px 0 6px; border-radius:10px; background:var(--bg); border:1px solid transparent; line-height:1.25;
+  }
+  .cycle .d small{ display:block; font-size:10.5px; font-weight:600; }
+  .cycle .d.done{ color:var(--blue-d); background:var(--blue-soft); }
+  .cycle .d.now{ color:#fff; background:var(--blue); }
+  .cycle .d.rev.now{ background:var(--blue); color:#fff; }
+  .counts{ display:flex; margin:16px 0 4px; text-align:center; }
+  .counts div{ flex:1; min-width:0; }
+  .counts div + div{ border-left:1px solid var(--line); }
+  .counts b{ display:block; font-size:28px; font-weight:800; letter-spacing:-.02em; line-height:1.15; }
+  .counts span{ font-size:12.5px; color:var(--muted); }
+  .bar{ height:8px; border-radius:99px; background:var(--bg); border:1px solid var(--line); overflow:hidden; margin:14px 0 6px; }
+  .bar i{ display:block; height:100%; background:linear-gradient(90deg, var(--sky), var(--blue)); border-radius:99px; transition:width .3s ease; }
+  .bar-note{ display:flex; justify-content:space-between; font-size:12.5px; color:var(--muted); gap:10px; }
+
+  .btn{
+    display:flex; align-items:center; justify-content:center; gap:8px; width:100%;
+    padding:16px 18px; border:0; border-radius:15px; background:linear-gradient(145deg, var(--sky) 0%, var(--blue) 58%); color:#fff; box-shadow:0 10px 22px -12px rgba(10,123,255,.65);
+    font-size:18px; font-weight:800; cursor:pointer; margin:12px 0 0; letter-spacing:.01em;
+  }
+  .btn:active{ transform:translateY(1px); }
+  .btn:disabled{ opacity:.42; cursor:default; transform:none; }
+  .btn.ghost{ box-shadow:none; background:var(--card); color:var(--ink); border:1.5px solid var(--line); font-weight:700; }
+  .btn.dark{ background:linear-gradient(145deg, var(--sky), var(--blue) 70%); color:#fff; }
+  .btn.danger{ box-shadow:none; background:var(--red-soft); color:var(--red); }
+  .btn.small{ width:auto; padding:9px 16px; font-size:14.5px; border-radius:11px; margin:0; min-height:38px; }
+  .btn:focus-visible, button:focus-visible, input:focus-visible{ outline:3px solid var(--sky); outline-offset:2px; }
+  .row{ display:flex; gap:10px; } .row > *{ flex:1; min-width:0; }
+  .start-note{ text-align:center; font-size:13px; color:var(--muted); margin-top:10px; }
+
+  .modes{ display:grid; grid-template-columns:1fr; gap:10px; margin-top:14px; }
+  .mode{
+    display:flex; gap:14px; align-items:flex-start; text-align:left; width:100%;
+    background:var(--card); border:2px solid var(--line); border-radius:16px; padding:15px 16px; cursor:pointer; color:var(--ink);
+  }
+  .mode .ic{
+    flex:none; width:42px; height:42px; border-radius:12px; background:var(--bg);
+    display:flex; align-items:center; justify-content:center; color:var(--muted);
+  }
+  .mode b{ font-size:17px; font-weight:800; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .mode p{ margin:2px 0 0; font-size:13.5px; color:var(--muted); line-height:1.5; }
+  .mode .tick{ margin-left:auto; flex:none; width:24px; height:24px; border-radius:99px; border:2px solid var(--line); display:flex; align-items:center; justify-content:center; color:#fff; }
+  .mode.on{ border-color:var(--blue); background:var(--blue-soft); }
+  .mode.on .ic{ background:var(--blue); color:#fff; }
+  .mode.on .tick{ background:var(--blue); border-color:var(--blue); }
+  .mode .tag{ font-size:11.5px; font-weight:700; color:var(--blue-d); background:var(--card); border:1px solid var(--line); border-radius:99px; padding:1px 8px; }
+  .mode .tag.warn{ color:var(--notice-ink); background:var(--notice); border-color:var(--notice-line); }
+
+  .how{ display:grid; grid-template-columns:1fr; gap:0; margin-top:6px; }
+  .how div{ display:flex; gap:14px; padding:13px 0; border-bottom:1px solid var(--line); }
+  .how div:last-child{ border-bottom:0; padding-bottom:2px; }
+  .how .n{
+    flex:none; width:34px; height:34px; border-radius:11px; background:linear-gradient(145deg, var(--sky), var(--blue)); color:#fff;
+    font-weight:800; font-size:14px; display:flex; align-items:center; justify-content:center;
+  }
+  .how b{ font-size:15.5px; }
+  .how p{ margin:1px 0 0; font-size:13.5px; color:var(--muted); }
+
+  .listlinks{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  .listlinks button{
+    background:var(--card); border:1px solid var(--line); border-radius:16px; padding:15px 8px 12px;
+    cursor:pointer; color:var(--ink); box-shadow:var(--shadow);
+  }
+  .listlinks b{ display:block; font-size:22px; font-weight:800; letter-spacing:-.02em; }
+  .listlinks span{ font-size:13px; color:var(--muted); font-weight:600; }
+
+  /* ---------- 反馈 ---------- */
+  .feedback{
+    background:linear-gradient(160deg, var(--panel-1) 0%, var(--panel-2) 65%, var(--card-solid) 118%);
+    color:var(--panel-ink); border:1px solid var(--panel-line); border-radius:22px; padding:24px; overflow:hidden; position:relative;
+  }
+  .feedback .kicker{
+    display:inline-block; background:var(--blue); color:#fff; font-size:12.5px; font-weight:800;
+    padding:4px 11px; border-radius:99px; letter-spacing:.04em;
+  }
+  .feedback h2{ font-size:clamp(22px,5.6vw,29px); font-weight:800; line-height:1.3; margin-top:12px; }
+  .feedback h2 em{ font-style:normal; color:var(--panel-accent); }
+  .feedback .how-to{ color:var(--panel-muted); font-size:14.5px; margin:10px 0 0; }
+  .feedback .how-to b{ color:var(--panel-ink); }
+  .qs{ margin:18px 0 0; padding:0; list-style:none; counter-reset:q; }
+  .qs li{
+    counter-increment:q; display:flex; gap:12px; padding:11px 0; font-size:15px;
+    border-top:1px solid var(--panel-line); align-items:baseline;
+  }
+  .qs li::before{
+    content:counter(q); flex:none; width:24px; height:24px; border-radius:8px; align-self:center;
+    background:var(--card); color:var(--panel-accent); font-size:13px; font-weight:800;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .qs li small{ color:var(--panel-faint); font-size:13px; }
+  .feedback .btn{ margin-top:18px; }
+  .copy-status{ text-align:center; font-size:13.5px; color:var(--panel-accent); min-height:20px; margin-top:9px; font-weight:600; }
+  .feedback textarea{
+    width:100%; margin-top:10px; border-radius:12px; border:1px solid var(--panel-line);
+    background:var(--card); color:var(--ink); padding:12px; font-size:14px; font-family:inherit; line-height:1.6;
+  }
+
+  .formal{ display:grid; grid-template-columns:1fr; gap:14px; }
+  .formal ul{ margin:12px 0 0; padding:0; list-style:none; }
+  .formal li{ display:flex; gap:10px; padding:7px 0; font-size:14.5px; align-items:baseline; }
+  .formal li::before{ content:""; flex:none; width:7px; height:7px; border-radius:99px; background:var(--blue); transform:translateY(-2px); }
+  .formal li span{ color:var(--muted); font-size:13.5px; }
+  .price-row{ display:flex; gap:10px; margin-top:16px; }
+  .price{ flex:1; background:var(--bg); border:1px solid var(--line); border-radius:15px; padding:14px; text-align:center; }
+  .price.hot{ background:var(--blue-soft); border-color:var(--blue); }
+  .price b{ font-size:26px; font-weight:800; letter-spacing:-.02em; }
+  .price b small{ font-size:13px; color:var(--muted); font-weight:600; }
+  .price span{ display:block; font-size:12.5px; color:var(--muted); margin-top:2px; }
+
+  .local-note{
+    display:flex; gap:11px; background:var(--notice); border:1px solid var(--notice-line); color:var(--notice-ink);
+    border-radius:16px; padding:15px 17px; font-size:14px; line-height:1.6;
+  }
+  .local-note svg{ flex:none; margin-top:2px; }
+  .foot{ text-align:center; padding:22px 10px 4px; }
+  .foot .muted{ font-size:12.5px; }
+  .reset-link{ background:none; border:0; color:var(--faint); font-size:13px; cursor:pointer; padding:10px 14px; text-decoration:underline; text-underline-offset:3px; }
+  .reset-box{ max-width:440px; margin:8px auto 0; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; font-size:14px; }
+
+  /* ---------- 背词 ---------- */
+  .study{ max-width:640px; margin:0 auto; }
+  .study-top{ display:flex; align-items:center; gap:10px; }
+  .quit{
+    flex:none; display:flex; align-items:center; gap:5px; background:var(--card); border:1px solid var(--line);
+    color:var(--ink); border-radius:99px; padding:8px 14px 8px 10px; font-size:14px; font-weight:700; cursor:pointer; min-height:38px;
+  }
+  .study-meta{ flex:1; min-width:0; text-align:right; font-size:13px; color:var(--muted); font-weight:600; }
+  .study-meta b{ color:var(--ink); font-size:16px; }
+  .pbar{ height:7px; border-radius:99px; background:var(--line); overflow:hidden; margin:14px 0 0; }
+  .pbar i{ display:block; height:100%; background:linear-gradient(90deg, var(--sky), var(--blue)); border-radius:99px; transition:width .25s ease; }
+  .timer-wrap{ display:flex; align-items:center; gap:10px; margin-top:10px; min-height:22px; }
+  .timerbar{ flex:1; height:5px; border-radius:99px; background:var(--line); overflow:hidden; }
+  .timerbar i{ display:block; height:100%; width:100%; background:var(--sky); border-radius:99px; }
+  .timerbar i.low{ background:var(--red); }
+  .timer-num{ font-size:13px; font-weight:800; color:var(--muted); min-width:44px; text-align:right; font-variant-numeric:tabular-nums; }
+  .timer-num.low{ color:var(--red); }
+  .timer-num:empty{ display:none; }
+
+  .word-card{
+    background:var(--card); backdrop-filter:blur(14px) saturate(1.15); -webkit-backdrop-filter:blur(14px) saturate(1.15); border:1px solid var(--line); border-radius:24px; box-shadow:var(--shadow);
+    padding:34px 22px 26px; margin-top:14px; text-align:center;
+  }
+  .word-badges{ min-height:24px; display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
+  .badge{ font-size:12px; font-weight:800; padding:2px 10px; border-radius:99px; background:var(--bg); color:var(--muted); border:1px solid var(--line); }
+  .badge.custom{ background:var(--notice); color:var(--notice-ink); border-color:var(--notice-line); }
+  .badge.review{ background:var(--red-soft); color:var(--red); border-color:transparent; }
+  .word{ font-size:clamp(38px,10.5vw,58px); font-weight:800; letter-spacing:-.025em; line-height:1.12; margin:10px 0 2px; overflow-wrap:anywhere; }
+  .ipa-row{ display:flex; align-items:center; justify-content:center; gap:10px; min-height:40px; }
+  .ipa{ color:var(--muted); font-size:18px; }
+  .speak{
+    width:40px; height:40px; flex:none; border-radius:99px; border:1.5px solid var(--line);
+    background:var(--card); color:var(--blue-d); cursor:pointer; display:flex; align-items:center; justify-content:center;
+  }
+  .speak:active{ background:var(--blue-soft); }
+  .ask{ font-size:13.5px; color:var(--faint); margin-top:6px; font-weight:600; }
+
+  .answer-area{ margin-top:16px; }
+  input[type="text"], input:not([type]){
+    width:100%; padding:16px; border:2px solid var(--line); border-radius:15px; font-size:19px;
+    background:var(--card); color:var(--ink); font-family:inherit; text-align:center;
+  }
+  input:focus{ border-color:var(--blue); outline:none; }
+  input::placeholder{ color:var(--faint); font-size:15.5px; }
+  .transcript{
+    min-height:64px; display:flex; align-items:center; justify-content:center; text-align:center;
+    background:var(--card); border:1.5px dashed var(--line); border-radius:15px; padding:14px 18px;
+    color:var(--muted); font-size:16px; line-height:1.55;
+  }
+  .transcript.heard{ color:var(--ink); font-size:20px; font-weight:700; border-style:solid; border-color:var(--blue); }
+  .hold-btn{
+    user-select:none; -webkit-user-select:none; touch-action:none; padding:24px 18px; font-size:20px;
+    border-radius:18px; margin-top:12px;
+  }
+  .hold-btn.rec{ background:var(--red); color:#fff; }
+  .hold-btn .pulse{ width:12px; height:12px; border-radius:99px; background:currentColor; flex:none; }
+  .hold-btn.rec .pulse{ animation:pulse 1s ease-in-out infinite; }
+  @keyframes pulse{ 50%{ opacity:.25; transform:scale(.7);} }
+  @media (prefers-reduced-motion: reduce){ .hold-btn.rec .pulse{ animation:none; } *{ transition:none !important; } }
+
+  .zh-box{
+    background:var(--blue-soft); border:1px solid var(--line); border-radius:16px;
+    padding:18px; font-size:21px; font-weight:700; text-align:center; line-height:1.55; margin-top:14px;
+  }
+  .result{ margin-top:16px; text-align:center; }
+  .result .verdict{ font-size:24px; font-weight:800; display:flex; align-items:center; justify-content:center; gap:9px; }
+  .result.ok .verdict{ color:var(--blue-d); }
+  .result.no .verdict{ color:var(--red); }
+  .result .yours{ font-size:14px; color:var(--muted); margin-top:5px; }
+  .result .yours b{ color:var(--ink); }
+  .override{ background:none; border:0; color:var(--muted); font-size:14px; font-weight:600; cursor:pointer; padding:12px; text-decoration:underline; text-underline-offset:3px; }
+  .study-foot{ display:flex; gap:10px; margin-top:16px; }
+  .study-foot .btn{ margin:0; font-size:15.5px; padding:13px; }
+  .notice{
+    background:var(--notice); border:1px solid var(--notice-line); color:var(--notice-ink);
+    border-radius:15px; padding:15px 17px; font-size:14.5px; line-height:1.65; margin-top:14px; text-align:left;
+  }
+
+  /* ---------- 完成页 ---------- */
+  .finish-hero{ text-align:center; padding:30px 22px 24px; }
+  .finish-hero .big{ font-size:clamp(30px,8vw,42px); font-weight:800; letter-spacing:-.02em; line-height:1.2; }
+  .finish-hero .big em{ font-style:normal; color:var(--blue); }
+  .score{ display:flex; justify-content:center; gap:0; margin:20px 0 4px; }
+  .score div{ padding:0 22px; }
+  .score div + div{ border-left:1px solid var(--line); }
+  .score b{ display:block; font-size:36px; font-weight:800; letter-spacing:-.03em; line-height:1.1; }
+  .score span{ font-size:12.5px; color:var(--muted); }
+
+  /* ---------- 列表 / 生词本 ---------- */
+  .page{ max-width:720px; margin:0 auto; }
+  .page h1{ font-size:28px; font-weight:800; }
+  .page .sub{ color:var(--muted); font-size:14.5px; margin:6px 0 16px; line-height:1.65; }
+  .search{ text-align:left !important; font-size:16px !important; padding:13px 16px !important; margin-bottom:12px; }
+  .list-card{ background:var(--card); backdrop-filter:blur(14px) saturate(1.15); -webkit-backdrop-filter:blur(14px) saturate(1.15); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); padding:6px 18px; }
+  .list-item{ display:flex; justify-content:space-between; align-items:center; gap:12px; padding:13px 0; border-bottom:1px solid var(--line); }
+  .list-item:last-child{ border-bottom:0; }
+  .list-item .w{ font-weight:800; font-size:17px; overflow-wrap:anywhere; }
+  .list-item .i{ color:var(--faint); font-size:13.5px; margin-left:7px; }
+  .list-item .z{ color:var(--muted); font-size:14px; margin-top:1px; }
+  .empty{ text-align:center; padding:38px 20px; color:var(--muted); font-size:15px; line-height:1.7; }
+  .empty b{ display:block; color:var(--ink); font-size:18px; margin-bottom:4px; }
+  label{ font-size:13.5px; font-weight:700; color:var(--muted); display:block; margin:14px 0 6px; }
+  label:first-child{ margin-top:0; }
+  .form input{ text-align:left; font-size:17px; padding:14px 16px; }
+  .err{ color:var(--red); font-size:14px; font-weight:600; min-height:22px; margin-top:8px; }
+  .okmsg{ color:var(--blue-d); font-size:14px; font-weight:700; min-height:22px; margin-top:8px; }
+
+  /* ---------- 底部导航 ---------- */
+  .nav{
+    position:fixed; left:0; right:0; bottom:0; z-index:20; background:var(--nav);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-top:1px solid var(--line);
+    padding-bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  .nav-inner{ display:flex; max-width:560px; margin:0 auto; }
+  .nav button{
+    flex:1; border:0; background:none; cursor:pointer; color:var(--muted);
+    font-size:12.5px; font-weight:700; padding:9px 0 8px; display:flex; flex-direction:column; align-items:center; gap:2px; min-height:56px;
+  }
+  .nav button.on{ color:var(--blue-d); }
+  .nav .cnt{
+    position:absolute; transform:translate(20px,-4px); background:var(--red); color:#fff;
+    font-size:10.5px; font-weight:800; min-width:18px; height:18px; border-radius:99px;
+    display:flex; align-items:center; justify-content:center; padding:0 5px;
+  }
+  .nav button{ position:relative; }
+
+  @media (min-width:760px){
+    #app{ padding:26px 24px 126px; }
+    .modes{ grid-template-columns:repeat(3,1fr); }
+    .mode{ flex-direction:column; gap:11px; }
+    .mode .tick{ margin-left:0; position:absolute; }
+    .mode{ position:relative; } .mode .tick{ top:14px; right:14px; }
+    .how{ grid-template-columns:repeat(3,1fr); gap:22px; }
+    .how div{ border-bottom:0; flex-direction:column; gap:10px; }
+  }
+  @media (max-width:480px){
+    .hero{ padding:22px 18px 18px; }
+    .feedback{ padding:20px 18px; }
+    .card{ padding:17px; }
+    .hero-stats div + div{ padding-left:11px; }
+    .hero-stats b{ font-size:22px; }
+    .counts b{ font-size:25px; }
+    .score div{ padding:0 12px; }
+    .score b{ font-size:30px; }
+    .topbar .daytag{ width:100%; }
+    .word-card{ padding:26px 16px 20px; }
+  }
+  @media (min-width:760px) and (max-width:899px){
+    /* iPad 竖屏：卡片不拉得过宽，背词区保持好读的宽度 */
+    #app{ max-width:800px; }
+    .hero .lede{ max-width:40em; }
+  }
+  @media (min-width:900px){
+    .home-top{ display:grid; grid-template-columns:1.12fr .88fr; gap:14px; align-items:stretch; }
+    .home-top .card{ display:flex; flex-direction:column; }
+    .home-top .card .btn{ margin-top:auto; }
+    .formal{ grid-template-columns:1fr; }
+    .feedback .qs{ display:grid; grid-template-columns:1fr 1fr; column-gap:34px; }
+  }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+"use strict";
+/* FastVocab 试用版 · 200 词体验（静态页，无账号，进度只存在本机浏览器） */
+
+/* 词库：试用 200 词，基础混淆后内嵌 */
+var _D = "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";
+function _loadWords(){
+  var bin = atob(_D), bytes = new Uint8Array(bin.length), key = "FastVocab200";
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i) ^ key.charCodeAt(i % key.length);
+  var rows = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+  return rows.map(function(r){ return { word:r[0], ipa:r[1], zh:r[2], key:r[0].toLowerCase() }; });
+}
+var WORDS = _loadWords();
+var BY_KEY = {};
+WORDS.forEach(function(w){ BY_KEY[w.key] = w; });
+var TOTAL = WORDS.length;
+var DAILY = 100;
+
+/* ---------------- 近义词容忍判定（与正式版同一套规则） ----------------
+   释义拆义项 → 每义项拆可接受说法；包含匹配 + 同义词表互认 + 归一化。
+   试用版：认出 1 个意思就算过。 */
+var POS_RE = /(^|[；;，,、\s])(n|v|vt|vi|adj|adv|prep|pron|conj|art|num|int|aux|modal|a|ad|pl|abbr|link-v)\.\s*/gi;
+var SYNONYMS = [
+["确实","的确","实在","真的"],["非常","十分","极其","特别"],["立刻","马上","立即"],
+["因此","所以","因而"],["但是","然而","可是"],["如果","假如","倘若"],["虽然","尽管"],
+["因为","由于"],["帮助","帮忙","协助"],["开始","着手"],["结束","完成","完毕"],
+["重要","要紧","关键"],["高兴","开心","快乐","愉快"],["难过","伤心","悲伤"],
+["害怕","恐惧","畏惧"],["喜欢","喜爱","爱好"],["讨厌","厌恶","憎恨"],["购买","买"],
+["出售","卖"],["寻找","找","寻觅"],["获得","得到","取得"],["失去","丢失","丧失"],
+["增加","增多","增长"],["减少","降低","下降"],["改变","变化","变更"],["认为","以为","觉得"],
+["知道","了解","晓得"],["需要","需求","须要"],["应该","应当","应"],["必须","务必","一定要"],
+["可能","也许","或许"],["大概","大约","约莫"],["经常","常常","时常"],["总是","老是","一直"],
+["已经","业已"],["正在","正"],["美丽","漂亮","好看"],["巨大","庞大","宏大"],
+["微小","渺小","细小"],["迅速","快速","飞快"],["缓慢","迟缓"],["困难","艰难","难"],
+["容易","简单","轻易"],["聪明","机灵","智慧"],["愚蠢","笨拙"],["勇敢","英勇"],
+["诚实","老实","真诚"],["努力","勤奋","用功"],["成功","成就"],["失败","失利"],
+["机会","机遇","时机"],["方法","办法","方式"],["原因","缘故","理由"],["结果","后果","结局"],
+["问题","疑问","难题"],["回答","答复","回复"],["询问","问","打听"],["告诉","告知","通知"],
+["看见","看到","瞧见"],["听见","听到"],["说话","讲话","谈话"],["工作","职业","活儿"],
+["学生","学员"],["老师","教师"],["朋友","伙伴","友人"],["父母","爸妈","双亲"],
+["孩子","小孩","儿童"],["地方","地点","场所"],["时间","时候","时刻"],["现在","如今","目前"],
+["以前","从前","过去"],["以后","将来","未来"],["全部","所有","一切"],["每个","每一","各"],
+["其他","别的","另外"],["相同","一样","同样"],["不同","不一样","差异"],["新","新鲜"],
+["旧","老旧","陈旧"],["放弃","抛弃","舍弃"],["能力","才能"],["奇怪","古怪","奇特"],
+["普通","平常","一般"],["著名","有名","出名"],["安静","宁静","寂静"],["生气","愤怒","恼火"],
+["担心","担忧","忧虑"],["决定","决心"],["准备","预备"],["参观","游览"],["参加","参与"]
+];
+var synMap = new Map();
+SYNONYMS.forEach(function(g){ g.forEach(function(w){ synMap.set(w, g); }); });
+
+function normalize(s){
+  return String(s || "")
+    .replace(/[\s，。；：、！？·…—「」『』（）()\[\]"'“”‘’&]/g, "")
+    .replace(/^(很|非常|十分|特别|真)/, "")
+    .replace(/(的|地|了|吧|啊|呀)$/, "");
+}
+function parseSenses(zh){
+  var cleaned = String(zh || "").replace(POS_RE, "$1").replace(/&/g, "；");
+  var senses = [];
+  cleaned.split(/[；;]/).forEach(function(part){
+    var alts = part.split(/[，,、\/]/)
+      .map(function(x){ return normalize(x.replace(/[（(].*?[）)]/g, "")); })
+      .filter(function(x){ return x.length >= 1; });
+    if (alts.length) senses.push(Array.from(new Set(alts)));
+  });
+  return senses.length ? senses : [[normalize(zh)]];
+}
+function variantsOf(alt){
+  var out = new Set([alt]);
+  var group = synMap.get(alt);
+  if (group) group.forEach(function(w){ out.add(w); });
+  synMap.forEach(function(g, w){
+    if (alt.indexOf(w) >= 0) g.forEach(function(s){ out.add(alt.replace(w, s)); });
+  });
+  return Array.from(out);
+}
+function senseCovered(alts, answer){
+  for (var i = 0; i < alts.length; i++){
+    var vs = variantsOf(alts[i]);
+    for (var j = 0; j < vs.length; j++){
+      var v = vs[j];
+      if (!v) continue;
+      if (answer.indexOf(v) >= 0) return true;
+      if (answer.length >= 2 && v.indexOf(answer) >= 0) return true;
+    }
+  }
+  return false;
+}
+function judge(answer, zh){
+  var ans = normalize(answer);
+  var senses = parseSenses(zh);
+  if (!ans) return { pass:false, matched:0, total:senses.length };
+  var matched = 0;
+  senses.forEach(function(alts){ if (senseCovered(alts, ans)) matched++; });
+  return { pass: matched >= 1, matched: matched, total: senses.length };
+}
+
+/* ---------------- 状态（本机浏览器） ---------------- */
+var LS_KEY = "fastvocab-trial-200-v1";
+var storageOk = true;
+function freshState(){
+  return { v:1, mode:"keyboard", cycleStart:null, progress:{}, batch:null, customs:[], nextCustomId:1 };
+}
+var S = (function(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if (raw){
+      var s = JSON.parse(raw);
+      if (s && s.v === 1 && s.progress) return Object.assign(freshState(), s);
+    }
+  }catch(e){ storageOk = false; }
+  return freshState();
+})();
+function save(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }
+  catch(e){ storageOk = false; }
+}
+
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+  });
+}
+function todayStr(){
+  var d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+}
+function diffDays(a, b){
+  var pa = a.split("-").map(Number), pb = b.split("-").map(Number);
+  return Math.round((Date.UTC(pb[0],pb[1]-1,pb[2]) - Date.UTC(pa[0],pa[1]-1,pa[2])) / 86400000);
+}
+function dayInCycle(){
+  if (!S.cycleStart) return 1;
+  var d = diffDays(S.cycleStart, todayStr());
+  return ((d % 7) + 7) % 7 + 1;
+}
+function statusOf(key){ var p = S.progress[key]; return p ? p.s : null; }
+function counts(){
+  var m = 0, r = 0;
+  WORDS.forEach(function(w){
+    var s = statusOf(w.key);
+    if (s === "m") m++; else if (s === "r") r++;
+  });
+  return { mastered:m, review:r, fresh:TOTAL - m - r,
+           pendingCustom:S.customs.filter(function(c){ return c.status === "pending"; }).length };
+}
+
+/* ---------------- 今日批次 ---------------- */
+function planToday(){
+  /* 只预览，不落盘 */
+  var day = dayInCycle(), c = counts();
+  var picked;
+  if (day === 7) picked = WORDS.filter(function(w){ return statusOf(w.key) === "r"; });
+  else {
+    picked = WORDS.filter(function(w){ return !statusOf(w.key); }).slice(0, DAILY);
+    if (!picked.length) picked = WORDS.filter(function(w){ return statusOf(w.key) === "r"; });
+  }
+  return { day:day, words:picked, customs:c.pendingCustom };
+}
+/* 批次是一个会长大的队列：
+   答错的词隔 5 个词在本批次内重现，再错再隔 5 个，答对才离开队列。
+   只要错过一次（everWrong），哪怕当天后来答对，也进待复习，第 7 天再处理。
+   进度按「已过关的不同词数 / 本批词数」算，重现不把总数撑大。 */
+var REPEAT_GAP = 5;
+function uidOf(it){
+  if (it.u) return it.u;
+  if (it.k) return it.k;
+  var c = S.customs.find(function(x){ return x.id === it.c; });
+  return c && BY_KEY[c.word.toLowerCase()] ? c.word.toLowerCase() : "c" + it.c;
+}
+function batchTotal(batch){
+  if (batch.baseTotal) return batch.baseTotal;
+  var seen = {};
+  batch.items.forEach(function(it){ seen[uidOf(it)] = 1; });
+  return Object.keys(seen).length;
+}
+function clearedCount(batch){
+  /* 还在队列里的不同词 = 没过关的；过关数 = 本批词数 - 没过关 */
+  var left = {};
+  batch.items.slice(batch.pos).forEach(function(it){ left[uidOf(it)] = 1; });
+  return Math.max(0, batchTotal(batch) - Object.keys(left).length);
+}
+function ensureBatch(){
+  var today = todayStr();
+  if (!S.cycleStart) S.cycleStart = today;
+  if (!S.batch || S.batch.date !== today){
+    var plan = planToday();
+    S.batch = {
+      date: today, day: plan.day, pos: 0, everWrong: {},
+      baseTotal: plan.words.length,
+      items: plan.words.map(function(w){ return { k:w.key, u:w.key, rep:0 }; })
+    };
+  }
+  if (!S.batch.everWrong) S.batch.everWrong = {};
+  if (!S.batch.baseTotal) S.batch.baseTotal = batchTotal(S.batch);
+  /* 生词排入下一次背诵：待背生词附加到今天批次末尾（今天批次里已有这个词就不重复） */
+  var inBatch = {};
+  S.batch.items.forEach(function(it){ inBatch[uidOf(it)] = 1; if (it.c) inBatch["c" + it.c] = 1; });
+  S.customs.forEach(function(c){
+    if (c.status !== "pending") return;
+    if (inBatch["c" + c.id]) return;
+    var bank = BY_KEY[c.word.toLowerCase()];
+    if (bank && inBatch[bank.key]){ c.status = "done"; return; }
+    var u = bank ? bank.key : "c" + c.id;
+    S.batch.items.push({ c:c.id, u:u, rep:0 });
+    S.batch.baseTotal++;
+    if (bank) S.batch.everWrong[u] = 1; /* 进生词本就是没认出来，第 7 天再过一遍 */
+  });
+  save();
+  return S.batch;
+}
+function itemView(it){
+  if (it.c){
+    var c = S.customs.find(function(x){ return x.id === it.c; });
+    if (!c) return null;
+    var bank = BY_KEY[c.word.toLowerCase()];
+    return { word:c.word, ipa:bank ? bank.ipa : "", zh:c.zh, key:bank ? bank.key : null, customId:c.id, isCustom:true };
+  }
+  var w = BY_KEY[it.k];
+  if (!w) return null;
+  return { word:w.word, ipa:w.ipa, zh:w.zh, key:w.key, customId:null, isCustom:false };
+}
+function recordAnswer(view, pos, pass, opts){
+  var batch = S.batch, it = batch.items[pos], u = uidOf(it);
+  it.r = !!pass;
+  if (!pass) batch.everWrong[u] = 1;
+  if (pass && opts && opts.override && !it.rep) delete batch.everWrong[u];
+  /* 错过一次就待复习（当天答对只是过关，不取消第 7 天）；一次没错才算已掌握 */
+  if (view.key) S.progress[view.key] = { s: batch.everWrong[u] ? "r" : "m", t: Date.now() };
+  if (pass && view.customId){
+    var c = S.customs.find(function(x){ return x.id === view.customId; });
+    if (c) c.status = "done";
+  }
+  /* 先撤掉这个词在后面已排的副本（返回上一个重答时防重复），再按这次结果排 */
+  batch.items = batch.items.filter(function(x, i){ return i <= pos || uidOf(x) !== u; });
+  var gap = null;
+  if (!pass){
+    var at = Math.min(pos + 1 + REPEAT_GAP, batch.items.length);
+    var copy = it.c ? { c:it.c, u:u, rep:(it.rep || 0) + 1 } : { k:it.k, u:u, rep:(it.rep || 0) + 1 };
+    batch.items.splice(at, 0, copy);
+    gap = at - pos - 1; /* 中间隔几个词再来 */
+  }
+  save();
+  return { gap: gap, everWrong: !!batch.everWrong[u], rep: it.rep || 0 };
+}
+
+/* ---------------- 图标 ---------------- */
+function svg(path, size){
+  return '<svg width="' + (size||22) + '" height="' + (size||22) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + "</svg>";
+}
+var IC = {
+  bolt: '<svg class="bolt" width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 9.5h-6.5L13 2z"/></svg>',
+  mic: svg('<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"/>'),
+  keys: svg('<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6"/>'),
+  eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
+  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 14),
+  checkBig: svg('<circle cx="12" cy="12" r="9.5"/><path d="M8 12.5l2.8 2.8L16.5 9"/>', 26),
+  crossBig: svg('<circle cx="12" cy="12" r="9.5"/><path d="M9 9l6 6M15 9l-6 6"/>', 26),
+  speaker: svg('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M15.5 9.5a3.6 3.6 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>', 20),
+  back: svg('<path d="M14.5 5.5 8 12l6.5 6.5"/>', 17),
+  home: svg('<path d="M4 11 12 4l8 7M6.5 9.5V20h11V9.5"/>', 21),
+  review: svg('<path d="M20 12a8 8 0 1 1-2.3-5.6M20 3.5v4h-4"/>', 21),
+  book: svg('<path d="M5 3.5h13.5V20H5z"/><path d="M5 3.5A2.5 2.5 0 0 0 2.5 6v11.5A2.5 2.5 0 0 0 5 20M9 8h6M9 12h6"/>', 21),
+  info: svg('<circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5M12 7.8h.01"/>', 19),
+  copy: svg('<rect x="9" y="9" width="11.5" height="11.5" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/>', 19)
+};
+
+var app = document.getElementById("app");
+var timers = [];
+function clearTimers(){ timers.forEach(function(t){ clearInterval(t); clearTimeout(t); }); timers = []; }
+function scrollTop(){ window.scrollTo(0, 0); }
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+function topbar(){
+  var day = dayInCycle();
+  return '<div class="topbar">' +
+    '<div class="logo latin">' + IC.bolt + 'Fast<span class="v">Vocab</span></div>' +
+    '<span class="trial-pill">试用版 · 200词体验</span>' +
+    '<span class="sp"></span>' +
+    '<span class="daytag">' + (S.cycleStart ? "七天循环 · 第 " + day + " 天" + (day === 7 ? "（总复习）" : "") : "不用注册，打开就能背") + "</span>" +
+  "</div>";
+}
+function nav(active){
+  var r = counts().review;
+  var items = [
+    ["home", "首页", IC.home, 0],
+    ["review", "待复习", IC.review, r],
+    ["custom", "生词本", IC.book, 0]
+  ];
+  return '<nav class="nav"><div class="nav-inner">' + items.map(function(it){
+    return '<button data-nav="' + it[0] + '" class="' + (active === it[0] ? "on" : "") + '">' + it[2] +
+      (it[3] ? '<span class="cnt">' + (it[3] > 99 ? "99+" : it[3]) + "</span>" : "") + it[1] + "</button>";
+  }).join("") + "</div></nav>";
+}
+function bindNav(){
+  document.querySelectorAll("[data-nav]").forEach(function(b){
+    b.onclick = function(){
+      clearTimers();
+      if (b.dataset.nav === "home") viewHome();
+      else if (b.dataset.nav === "review") viewList("r");
+      else viewCustom();
+    };
+  });
+}
+
+/* ---------------- 反馈板块（首页 + 完成页共用） ---------------- */
+var FEEDBACK_QS = [
+  ["好不好用？", "哪里卡、哪里看不懂，直接说"],
+  ["背词节奏合适吗？", "太快还是太慢"],
+  ["判定准不准？", "有没有答对了却被判错，是哪个词"],
+  ["词库对不对？", "释义、音标有没有错的"],
+  ["正式版 49 元/年，你愿意付吗？", "不愿意的话，差在哪"]
+];
+var FEEDBACK_TEMPLATE =
+  "FastVocab 试用反馈（小红书私信）\n" +
+  "1. 好不好用（哪里卡）：\n" +
+  "2. 背词节奏合适吗：\n" +
+  "3. 判定准不准（答对被判错的词）：\n" +
+  "4. 词库对不对（释义有错的词）：\n" +
+  "5. 正式版49元/年愿意付吗：\n" +
+  "我用的模式（语音/键盘/自评）：\n" +
+  "我的手机和浏览器：";
+function feedbackHtml(id){
+  return '<section class="feedback" id="' + id + '">' +
+    '<span class="kicker">首批试用 · 名额 50 个</span>' +
+    "<h2>前 50 名反馈意见的用户，<br>正式版<em>送一年会员</em></h2>" +
+    '<p class="how-to">背完至少一天的词，把下面 5 个问题<b>小红书私信</b>发给我，就算占一个名额。正式版上线时按私信顺序发一年会员，不用抢、不用转发。</p>' +
+    '<ol class="qs">' + FEEDBACK_QS.map(function(q){
+      return "<li><div>" + esc(q[0]) + ' <small>' + esc(q[1]) + "</small></div></li>";
+    }).join("") + "</ol>" +
+    '<button class="btn" data-copy-feedback>' + IC.copy + "复制反馈模板，去小红书私信填</button>" +
+    '<div class="copy-status" data-copy-status></div>' +
+    '<div data-copy-fallback></div>' +
+  "</section>";
+}
+function bindFeedback(){
+  document.querySelectorAll("[data-copy-feedback]").forEach(function(btn){
+    btn.onclick = function(){
+      var box = btn.closest(".feedback");
+      var status = box.querySelector("[data-copy-status]");
+      function fallback(){
+        box.querySelector("[data-copy-fallback]").innerHTML =
+          '<textarea rows="8" readonly>' + esc(FEEDBACK_TEMPLATE) + "</textarea>";
+        var ta = box.querySelector("textarea");
+        ta.focus(); ta.select();
+        status.textContent = "这个浏览器不让自动复制，长按上面的文字复制就行。";
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(FEEDBACK_TEMPLATE).then(function(){
+          status.textContent = "已复制。打开小红书，私信粘贴，填完发我就行。";
+        }, fallback);
+      } else fallback();
+    };
+  });
+}
+
+/* ---------------- 首页 ---------------- */
+var MODES = [
+  { id:"voice", name:"语音", ic:IC.mic, desc:"按住按钮说出中文意思，松开就核对。手不用碰键盘，最快。" },
+  { id:"keyboard", name:"键盘", ic:IC.keys, desc:"打字输入中文意思，停下来自动核对。哪个浏览器都能用。" },
+  { id:"self", name:"自评", ic:IC.eye, desc:"先想意思，再看中文，自己点认识 / 不认识，点完立刻下一个。" }
+];
+function viewHome(){
+  clearTimers();
+  var c = counts(), day = dayInCycle();
+  var batchToday = S.batch && S.batch.date === todayStr() ? S.batch : null;
+  var plan = planToday();
+  var todayTotal, todayPos = 0, startText, startNote, canStart = true;
+
+  if (batchToday){
+    todayTotal = batchTotal(batchToday) + c.pendingCustom;
+    todayPos = clearedCount(batchToday);
+    if (batchToday.pos < batchToday.items.length){
+      startText = batchToday.pos > 0 ? "继续背 · 已过关 " + todayPos + " 词" : "开始今天的词";
+      startNote = "答错的过几个词还会再来，答对才算过关。进度自动存，背到一半关掉也没事。";
+    } else if (c.pendingCustom > 0){
+      startText = "背生词本里的 " + c.pendingCustom + " 个生词";
+      startNote = "今天的批次背完了，生词可以现在加背。";
+    } else {
+      canStart = false;
+      startText = "今天背完了，明天再来";
+      startNote = day === 7
+        ? (c.review ? "还有 " + c.review + " 个没过，会顺延到下一次总复习。" : "总复习全部过关，明天开始新一轮。")
+        : "错过的词进了待复习，第 7 天总复习再过一遍。";
+    }
+  } else {
+    todayTotal = plan.words.length + plan.customs;
+    if (!todayTotal){
+      canStart = false;
+      startText = c.mastered >= TOTAL ? "200 个词全部掌握了" : "今天没有要背的词";
+      startNote = c.mastered >= TOTAL
+        ? "试用版的词你刷完了。把反馈小红书私信我，正式版完整词库等你。"
+        : "待复习是空的，明天再来。也可以先往生词本里加几个词。";
+    } else if (day === 7){
+      startText = "开始总复习 · " + todayTotal + " 个词";
+      startNote = "今天不背新词，只处理这一轮没过的。没过的顺延，不清零。";
+    } else if (!c.fresh){
+      startText = "复习没过的 " + todayTotal + " 个词";
+      startNote = "200 个新词都见过了，剩下就是把没过的刷到过。";
+    } else {
+      startText = "开始今天的词 · 20 分钟";
+      startNote = "今天该背的都排好了，打开就背。答错的过几个词再来，答对才算过关。";
+    }
+  }
+
+  var cycleHtml = [1,2,3,4,5,6,7].map(function(d){
+    var cls = "d" + (d === 7 ? " rev" : "") + (d === day ? " now" : (S.cycleStart && d < day ? " done" : ""));
+    return '<div class="' + cls + '">' + d + "<small>" + (d === 7 ? "总复习" : "新词") + "</small></div>";
+  }).join("");
+
+  app.innerHTML = topbar() +
+  '<div class="home-grid">' +
+    '<div class="home-top">' +
+      '<section class="hero">' +
+        "<h1>用最短的时间，<br>背<em>最多的单词</em>。</h1>" +
+        '<p class="slogan">每天 20 分钟 · 30 天背完 3500 词</p>' +
+        '<p class="lede">天津高考词表，只讲效率，不浪费一分钟。试用版先放 200 个词，覆盖整个词表，你先真正用上，再告诉我哪里不行。</p>' +
+        '<div class="hero-stats">' +
+          "<div><b>3500<small> 词</small></b><span>天津高考</span></div>" +
+          "<div><b>200<small> 词</small></b><span>试用体验</span></div>" +
+          "<div><b>3<small> 种</small></b><span>答题模式</span></div>" +
+        "</div>" +
+      "</section>" +
+
+      '<section class="card">' +
+        "<h2>" + (S.cycleStart ? "今天 · 第 " + day + " 天" + (day === 7 ? "（总复习日）" : "") : "你的第一轮，从今天算第 1 天") + "</h2>" +
+        '<div class="h2sub">今天该背的已经排好了，错过的系统会自动安排复习</div>' +
+        '<div class="cycle">' + cycleHtml + "</div>" +
+        '<div class="counts">' +
+          "<div><b>" + c.mastered + "</b><span>已掌握</span></div>" +
+          "<div><b>" + c.review + "</b><span>待复习</span></div>" +
+          "<div><b>" + c.fresh + "</b><span>还没见过</span></div>" +
+        "</div>" +
+        '<div class="bar"><i style="width:' + Math.round(c.mastered / TOTAL * 100) + '%"></i></div>' +
+        '<div class="bar-note"><span>试用版 200 词</span><span>已掌握 ' + Math.round(c.mastered / TOTAL * 100) + "%</span></div>" +
+        '<button class="btn" id="start"' + (canStart ? "" : " disabled") + ">" + esc(startText) + "</button>" +
+        '<div class="start-note">' + esc(startNote) + "</div>" +
+      "</section>" +
+    "</div>" +
+
+    '<section class="card">' +
+      "<h2>答题模式</h2>" +
+      '<div class="h2sub">三种都试试，反馈时告诉我你最后用哪个</div>' +
+      '<div class="modes">' + MODES.map(function(m){
+        var tag = "";
+        if (m.id === "voice") tag = SR ? '<span class="tag">最快</span>' : '<span class="tag warn">这个浏览器不支持</span>';
+        if (m.id === "keyboard") tag = '<span class="tag">最稳</span>';
+        return '<button class="mode' + (S.mode === m.id ? " on" : "") + '" data-mode="' + m.id + '" aria-pressed="' + (S.mode === m.id) + '">' +
+          '<span class="ic">' + m.ic + "</span>" +
+          "<span><b>" + m.name + " " + tag + "</b><p>" + m.desc + "</p></span>" +
+          '<span class="tick">' + (S.mode === m.id ? IC.check : "") + "</span>" +
+        "</button>";
+      }).join("") + "</div>" +
+    "</section>" +
+
+    '<div class="listlinks">' +
+      '<button id="go-review"><b>' + c.review + "</b><span>待复习</span></button>" +
+      '<button id="go-mastered"><b>' + c.mastered + "</b><span>已掌握</span></button>" +
+      '<button id="go-custom"><b>' + S.customs.length + "</b><span>生词本</span></button>" +
+    "</div>" +
+
+    '<section class="card">' +
+      "<h2>怎么背才不浪费时间</h2>" +
+      '<div class="how">' +
+        '<div><span class="n">1</span><div><b>每天 20 分钟</b><p>打开就背，今天该背的都排好了，不用自己做计划，也不用翻词表找词。</p></div></div>' +
+        '<div><span class="n">2</span><div><b>错过的自动回来</b><p>没记住的词系统会再安排，直到过关；已经记住的，不反复浪费你的时间。</p></div></div>' +
+        '<div><span class="n">3</span><div><b>判定不较真</b><p>说「的确」和「确实」都算对，近义词容忍。真被判错了，待复习里一键移出。</p></div></div>' +
+      "</div>" +
+    "</section>" +
+
+    feedbackHtml("feedback-home") +
+
+    '<section class="card formal">' +
+      "<div><h2>正式版长什么样</h2>" +
+      '<div class="h2sub">试用版是 200 个词的体验，正式版是完整的一套</div>' +
+      "<ul>" +
+        "<li><div><b>完整天津 3500</b> <span>— 每天 20 分钟，30 天背完</span></div></li>" +
+        "<li><div><b>账号 + 云端进度</b> <span>— 换手机、换浏览器，进度都在，更新不清零</span></div></li>" +
+        "<li><div><b>语音 / 键盘 / 自评，生词本，自动复习</b> <span>— 就是你现在试的这套，错过的自动回来</span></div></li>" +
+      "</ul>" +
+      '<div class="price-row">' +
+        '<div class="price"><b>9.9<small> 元/月</small></b><span>先试一个月</span></div>' +
+        '<div class="price hot"><b>49<small> 元/年</small></b><span>一整年，前 50 名反馈的免费</span></div>' +
+      "</div></div>" +
+    "</section>" +
+
+    '<div class="local-note">' + IC.info + "<div><b>试用版进度只存在这台设备的浏览器里。</b>刷新、关掉再打开都在；换手机、换浏览器或清缓存就会没。正式版有账号云端同步，就没这个限制了。" +
+      (storageOk ? "" : "<br><b>注意：这个浏览器现在不让存进度</b>（可能是无痕模式），关掉页面进度就会丢，换普通窗口打开更好。") +
+    "</div></div>" +
+  "</div>" +
+
+  '<div class="foot">' +
+    '<div class="muted">FastVocab 试用版 · 200 词体验 · 反馈走小红书私信</div>' +
+    '<button class="reset-link" id="reset">清空这台设备上的试用进度</button>' +
+    '<div id="reset-area"></div>' +
+  "</div>" + nav("home");
+
+  bindNav(); bindFeedback();
+  var startBtn = document.getElementById("start");
+  if (canStart) startBtn.onclick = function(){ ensureBatch(); viewStudy(); };
+  document.querySelectorAll("[data-mode]").forEach(function(b){
+    b.onclick = function(){ S.mode = b.dataset.mode; save(); viewHome(); };
+  });
+  document.getElementById("go-review").onclick = function(){ viewList("r"); };
+  document.getElementById("go-mastered").onclick = function(){ viewList("m"); };
+  document.getElementById("go-custom").onclick = viewCustom;
+  document.getElementById("reset").onclick = function(){
+    document.getElementById("reset-area").innerHTML =
+      '<div class="reset-box">已掌握、待复习、生词本和七天循环都会清掉，从第 1 天重新开始。确定？' +
+      '<div class="row" style="margin-top:12px"><button class="btn ghost small" id="reset-no" style="flex:1">不清空</button>' +
+      '<button class="btn danger small" id="reset-yes" style="flex:1">确定清空</button></div></div>';
+    document.getElementById("reset-no").onclick = function(){ document.getElementById("reset-area").innerHTML = ""; };
+    document.getElementById("reset-yes").onclick = function(){
+      var mode = S.mode;
+      S = freshState(); S.mode = mode; save(); viewHome(); scrollTop();
+    };
+  };
+}
+
+/* ---------------- 背词 ---------------- */
+function viewStudy(){
+  clearTimers();
+  var batch = S.batch;
+  if (!batch || !batch.items.length) return viewHome();
+  if (batch.pos >= batch.items.length) return viewFinish();
+  var view = itemView(batch.items[batch.pos]);
+  if (!view){ batch.pos++; save(); return viewStudy(); }
+  var pos = batch.pos, total = batchTotal(batch), cleared = clearedCount(batch);
+  var rep = batch.items[pos].rep || 0;
+  var modeName = { voice:"语音", keyboard:"键盘", self:"自评" }[S.mode];
+  var badges = "";
+  if (rep) badges += '<span class="badge review">答错过 · 第 ' + (rep + 1) + " 次出现</span>";
+  if (view.isCustom) badges += '<span class="badge custom">生词本</span>';
+  if (batch.day === 7) badges += '<span class="badge">总复习</span>';
+
+  var action = "";
+  if (S.mode === "self"){
+    action = '<button class="btn" id="reveal">想好了，看中文</button><div id="self-area"></div>';
+  } else if (S.mode === "keyboard"){
+    action = '<input id="answer" type="text" placeholder="输入中文意思，认出 1 个就算过" autocomplete="off" autocapitalize="off" enterkeyhint="done" aria-label="中文意思">' +
+             '<button class="btn" id="submit">核对</button><div id="result"></div>';
+  } else {
+    action = '<div class="transcript" id="transcript">按住下面的按钮，说出中文意思</div>' +
+             '<button class="btn hold-btn" id="hold"><span class="pulse"></span><span id="hold-text">按住说话</span></button><div id="result"></div>';
+  }
+
+  app.innerHTML = '<div class="study">' +
+    '<div class="study-top">' +
+      '<button class="quit" id="quit">' + IC.back + "先到这里</button>" +
+      '<div class="study-meta">第 ' + batch.day + " 天 · " + modeName + '模式<br>已过关 <b>' + cleared + "</b> / " + total + " 词</div>" +
+    "</div>" +
+    '<div class="pbar"><i style="width:' + (total ? Math.round(cleared / total * 100) : 0) + '%"></i></div>' +
+    '<div class="timer-wrap"><div class="timerbar"><i id="timerbar"></i></div><div class="timer-num" id="timer-num"></div></div>' +
+    '<section class="word-card">' +
+      '<div class="word-badges">' + badges + "</div>" +
+      '<div class="word latin">' + esc(view.word) + "</div>" +
+      '<div class="ipa-row">' + (view.ipa ? '<span class="ipa">/' + esc(view.ipa) + "/</span>" : "") +
+        '<button class="speak" id="speak" aria-label="听发音">' + IC.speaker + "</button></div>" +
+      '<div class="ask">' + (rep ? "刚才没答对的，隔了几个词又来了。这次答对才算过关。"
+        : (S.mode === "self" ? "先在心里说出意思，再看中文" : "认出 1 个意思就算过 · 近义词也算")) + "</div>" +
+    "</section>" +
+    '<div class="answer-area">' + action + "</div>" +
+    '<div class="study-foot">' +
+      '<button class="btn ghost" id="prev"' + (pos === 0 ? " disabled" : "") + ">返回上一个</button>" +
+      '<button class="btn ghost" id="switch-mode">换模式</button>' +
+    "</div>" +
+    '<div id="mode-switch"></div>' +
+  "</div>";
+
+  document.getElementById("quit").onclick = function(){ clearTimers(); stopSpeech(); viewHome(); };
+  document.getElementById("prev").onclick = function(){
+    if (S.batch.pos > 0){ S.batch.pos--; save(); clearTimers(); viewStudy(); }
+  };
+  document.getElementById("speak").onclick = function(){ speak(view.word); };
+  document.getElementById("switch-mode").onclick = function(){
+    clearTimers();
+    document.getElementById("mode-switch").innerHTML =
+      '<div class="row" style="margin-top:10px">' + MODES.map(function(m){
+        return '<button class="btn ' + (S.mode === m.id ? "" : "ghost") + ' small" data-switch="' + m.id + '" style="flex:1;padding:13px 6px">' + m.name + "</button>";
+      }).join("") + "</div>";
+    document.querySelectorAll("[data-switch]").forEach(function(b){
+      b.onclick = function(){ S.mode = b.dataset.switch; save(); viewStudy(); };
+    });
+  };
+
+  if (S.mode === "self") setupSelf(view, pos);
+  else if (S.mode === "keyboard") setupKeyboard(view, pos);
+  else setupVoice(view, pos);
+}
+
+function speak(word){
+  try{
+    if (!window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    var text = word.replace(/[（(].*?[）)]/g, "").replace(/--/g, "-").trim();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US"; u.rate = 0.88;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function stopSpeech(){ try{ if (window.speechSynthesis) speechSynthesis.cancel(); }catch(e){} }
+
+/* 倒计时：返回重置函数 */
+function startCountdown(onTimeout, label){
+  var bar = document.getElementById("timerbar");
+  var num = document.getElementById("timer-num");
+  var remain = 5000, last = Date.now();
+  function paint(){
+    if (bar){ bar.style.width = Math.max(0, remain / 50) + "%"; bar.className = remain <= 1500 ? "low" : ""; }
+    if (num) num.textContent = ""; /* 只看进度条，不显示秒数 */
+  }
+  paint();
+  var t = setInterval(function(){
+    var now = Date.now();
+    remain -= (now - last); last = now;
+    paint();
+    if (remain <= 0){ clearInterval(t); onTimeout(); }
+  }, 50);
+  timers.push(t);
+  return {
+    reset: function(){ remain = 5000; last = Date.now(); paint(); },
+    stop: function(){ clearInterval(t); if (num) num.textContent = label || ""; }
+  };
+}
+
+function nextWord(){
+  clearTimers(); stopSpeech();
+  S.batch.pos++; save();
+  if (S.batch.pos >= S.batch.items.length) viewFinish();
+  else viewStudy();
+}
+
+function showResult(view, pos, answerText, r){
+  var rec = recordAnswer(view, pos, r.pass);
+  var box = document.getElementById("result");
+  if (!box) return;
+  var last = pos + 1 >= S.batch.items.length;
+  var note = "";
+  if (!r.pass){
+    note = (rec.gap > 0 ? "记住它，过几个词它还会再来，答对才算今天过关。"
+           : "记住它，下一个还是它，答对才算今天过关。")
+         + "错过一次，第 7 天总复习也会再见它。";
+  } else if (rec.everWrong){
+    note = "今天过关了。这个词错过一次，第 7 天总复习还会再过一遍。";
+  }
+  box.innerHTML =
+    '<div class="result ' + (r.pass ? "ok" : "no") + '">' +
+      '<div class="verdict">' + (r.pass ? IC.checkBig + "对了" : IC.crossBig + (normalize(answerText) ? "不对" : "没答上来")) + "</div>" +
+      (normalize(answerText) ? '<div class="yours">你答的：<b>' + esc(answerText.trim()) + "</b>" +
+        (r.total > 1 ? " · 这个词有 " + r.total + " 个意思，你认出了 " + r.matched + " 个" : "") + "</div>" : "") +
+      '<div class="zh-box">' + esc(view.zh) + "</div>" +
+      (note ? '<div class="muted" style="margin-top:10px;line-height:1.65">' + esc(note) + "</div>" : "") +
+      '<button class="btn" id="next">' + (last ? "看今天的结果" : "下一个") + "</button>" +
+      (r.pass ? "" : '<button class="override" id="override">我其实答对了，是判定错了</button>') +
+    "</div>";
+  document.getElementById("next").onclick = nextWord;
+  var ov = document.getElementById("override");
+  if (ov) ov.onclick = function(){
+    var rec2 = recordAnswer(view, pos, true, { override:true });
+    box.querySelector(".result").className = "result ok";
+    box.querySelector(".verdict").innerHTML = IC.checkBig + "算你对";
+    var noteEl = box.querySelector(".muted");
+    if (noteEl) noteEl.textContent = rec2.everWrong
+      ? "今天过关，不用再重现了。之前错过一次，第 7 天还会复习。反馈时记得把这个词告诉我，我修判定。"
+      : "已改成已掌握，不用重现。反馈时记得把这个词告诉我，我修判定。";
+    var nb2 = document.getElementById("next");
+    if (nb2) nb2.textContent = pos + 1 >= S.batch.items.length ? "看今天的结果" : "下一个";
+    ov.remove();
+  };
+  var nb = document.getElementById("next");
+  if (nb && window.matchMedia("(min-width:760px)").matches) nb.focus();
+}
+
+function setupSelf(view, pos){
+  var num = document.getElementById("timer-num");
+  var bar = document.getElementById("timerbar");
+  if (bar) bar.style.width = "0%";
+  if (num) num.textContent = "自评";
+  document.getElementById("reveal").onclick = function(){
+    this.style.display = "none";
+    var last = pos + 1 >= S.batch.items.length;
+    document.getElementById("self-area").innerHTML =
+      '<div class="zh-box">' + esc(view.zh) + "</div>" +
+      '<p class="muted" style="text-align:center;margin:12px 0 2px;line-height:1.65">认出 1 个意思就算认识。点不认识，过几个词它还会再来；错过一次，第 7 天也要复习。别骗自己。</p>' +
+      '<div class="row"><button class="btn danger" id="unknown">不认识</button>' +
+      '<button class="btn" id="known">认识</button></div>' +
+      (last ? '<div class="muted" style="text-align:center;margin-top:10px">认识这个，今天就背完了；不认识，它马上还会再来。</div>' : "");
+    document.getElementById("known").onclick = function(){ recordAnswer(view, pos, true); nextWord(); };
+    document.getElementById("unknown").onclick = function(){ recordAnswer(view, pos, false); nextWord(); };
+  };
+}
+
+function setupKeyboard(view, pos){
+  var input = document.getElementById("answer");
+  var done = false;
+  var cd = startCountdown(function(){ submit(); });
+  function submit(){
+    if (done) return; done = true;
+    cd.stop("");
+    input.disabled = true;
+    var b = document.getElementById("submit");
+    if (b) b.style.display = "none";
+    showResult(view, pos, input.value, judge(input.value, view.zh));
+  }
+  input.addEventListener("input", function(){ if (!done) cd.reset(); });
+  input.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); submit(); } });
+  document.getElementById("submit").onclick = submit;
+  setTimeout(function(){ try{ input.focus({ preventScroll:true }); }catch(e){ input.focus(); } }, 60);
+}
+
+function setupVoice(view, pos){
+  var btn = document.getElementById("hold");
+  var btnText = document.getElementById("hold-text");
+  var transcript = document.getElementById("transcript");
+  var bar = document.getElementById("timerbar");
+  var num = document.getElementById("timer-num");
+  if (bar) bar.style.width = "100%";
+  if (num) num.textContent = "";
+
+  if (!SR){
+    transcript.textContent = "这个浏览器不支持语音识别。";
+    btn.disabled = true;
+    btnText.textContent = "语音用不了";
+    document.getElementById("result").innerHTML =
+      '<div class="notice">微信内置浏览器和部分手机浏览器没有语音识别，<b>Chrome 上语音最好</b>，iPhone Safari 有时也不稳。这不是你的问题——先切到键盘或自评背，流程一模一样，反馈时告诉我你用的什么浏览器。</div>' +
+      '<div class="row"><button class="btn" id="to-keys">切到键盘模式</button><button class="btn ghost" id="to-self">切到自评</button></div>';
+    document.getElementById("to-keys").onclick = function(){ S.mode = "keyboard"; save(); viewStudy(); };
+    document.getElementById("to-self").onclick = function(){ S.mode = "self"; save(); viewStudy(); };
+    return;
+  }
+
+  var rec = null, heard = "", lastSound = 0, done = false, listening = false, cd = null, failed = false;
+
+  function finish(){
+    if (done || failed) return; done = true;
+    if (cd) cd.stop("");
+    listening = false;
+    try{ if (rec) rec.stop(); }catch(e){}
+    btn.classList.remove("rec"); btn.disabled = true; btnText.textContent = "核对中…";
+    /* 等最后一句识别结果回来再判 */
+    var t = setTimeout(function(){
+      btn.style.display = "none";
+      showResult(view, pos, heard, judge(heard, view.zh));
+    }, 550);
+    timers.push(t);
+  }
+  function fail(msg){
+    failed = true; listening = false;
+    if (cd) cd.stop("");
+    try{ if (rec) rec.stop(); }catch(e){}
+    btn.classList.remove("rec"); btn.disabled = true; btnText.textContent = "语音没起来";
+    transcript.textContent = msg;
+    document.getElementById("result").innerHTML =
+      '<div class="row"><button class="btn" id="to-keys2">切到键盘模式</button><button class="btn ghost" id="retry">再试一次语音</button></div>';
+    document.getElementById("to-keys2").onclick = function(){ S.mode = "keyboard"; save(); viewStudy(); };
+    document.getElementById("retry").onclick = function(){ viewStudy(); };
+  }
+  function start(e){
+    e.preventDefault();
+    if (done || failed || listening) return;
+    heard = ""; listening = true;
+    transcript.className = "transcript";
+    transcript.textContent = "正在听…说出中文意思";
+    btn.classList.add("rec"); btnText.textContent = "松开结束";
+    rec = new SR();
+    rec.lang = "zh-CN"; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+    lastSound = Date.now();
+    /* 静默超时自动核对：有识别结果就重置 */
+    cd = startCountdown(finish);
+    rec.onresult = function(ev){
+      lastSound = Date.now();
+      if (cd) cd.reset();
+      var text = "";
+      for (var i = 0; i < ev.results.length; i++) text += ev.results[i][0].transcript;
+      heard = text;
+      if (text){ transcript.textContent = text; transcript.className = "transcript heard"; }
+    };
+    rec.onerror = function(ev){
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed")
+        fail("麦克风没打开。在浏览器设置里允许这个页面用麦克风，或者先切键盘背。");
+      else if (ev.error === "audio-capture")
+        fail("没找到麦克风。先切键盘背，反馈时告诉我你的设备。");
+      else if (ev.error === "network")
+        fail("语音识别要联网，刚才网络没通。再试一次，或者切键盘。");
+      /* no-speech / aborted：交给静默超时处理 */
+    };
+    rec.onend = function(){
+      if (listening && !done && !failed){ try{ rec.start(); }catch(e){} }
+    };
+    try{ rec.start(); }catch(err){ fail("语音没启动起来。再试一次，或者切键盘背。"); }
+  }
+  function release(){
+    if (listening && !done && !failed) finish();
+  }
+  btn.addEventListener("pointerdown", start);
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointercancel", release);
+  btn.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+}
+
+/* ---------------- 完成页 ---------------- */
+function viewFinish(){
+  clearTimers(); scrollTop();
+  var batch = S.batch, c = counts();
+  var total = batch ? batchTotal(batch) : 0;
+  var wrong = batch ? Object.keys(batch.everWrong || {}).length : 0;
+  var right = Math.max(0, total - wrong); /* 一次没错就过的 */
+  var day = batch ? batch.day : dayInCycle();
+  var headline, sub;
+  if (c.mastered >= TOTAL){
+    headline = "200 个词，<em>全部掌握</em>。";
+    sub = "试用版被你刷完了。正式版是完整天津 3500，每天 20 分钟、30 天背完。把反馈小红书私信我，你在前 50 名里的话一年会员免费。";
+  } else if (day === 7){
+    headline = c.review ? "总复习背完了。" : "总复习<em>全部过关</em>。";
+    sub = c.review
+      ? "今天又错过的 " + c.review + " 个顺延到下一轮总复习，不清零、不惩罚。明天开始新一轮的新词。"
+      : "这一轮错过的全解决了，一个没剩。明天开始新一轮的新词。";
+  } else if (!c.fresh){
+    headline = "今天背完了。";
+    sub = "200 个词都见过了，错过的 " + c.review + " 个在待复习里。明天继续刷，第 7 天总复习收尾。";
+  } else {
+    headline = "今天的 " + total + " 个，<em>全部过关</em>。";
+    sub = wrong
+      ? "其中 " + wrong + " 个错过至少一次，已经进了待复习，第 7 天总复习再过一遍。明天同一时间打开，就是下一批新词。"
+      : "一个都没错。明天同一时间打开，就是下一批新词。";
+  }
+
+  app.innerHTML = topbar() +
+  '<div class="page">' +
+    '<section class="card finish-hero">' +
+      '<div class="muted" style="font-weight:700">第 ' + day + " 天" + (day === 7 ? " · 总复习" : "") + " · " + { voice:"语音", keyboard:"键盘", self:"自评" }[S.mode] + "模式</div>" +
+      '<div class="big" style="margin-top:8px">' + headline + "</div>" +
+      '<div class="score">' +
+        "<div><b>" + right + "</b><span>一次就过</span></div>" +
+        "<div><b>" + wrong + "</b><span>错过 · 第7天复习</span></div>" +
+        "<div><b>" + c.mastered + "<small style=\"font-size:16px;color:var(--faint)\">/200</small></b><span>累计已掌握</span></div>" +
+      "</div>" +
+      '<p class="muted" style="max-width:30em;margin:14px auto 0;line-height:1.7">' + esc(sub) + "</p>" +
+      '<div class="row" style="max-width:440px;margin:6px auto 0">' +
+        '<button class="btn ghost" id="see-review">看待复习（' + c.review + "）</button>" +
+        '<button class="btn" id="go-home">回首页</button>' +
+      "</div>" +
+    "</section>" +
+    '<div style="height:14px"></div>' +
+    feedbackHtml("feedback-finish") +
+    '<div class="local-note" style="margin-top:14px">' + IC.info +
+      "<div>进度存在这台设备的浏览器里，明天用<b>同一个浏览器</b>打开这个链接就能接着背。正式版有账号云端同步，换手机也不丢。</div></div>" +
+  "</div>" + nav("home");
+
+  bindNav(); bindFeedback();
+  document.getElementById("go-home").onclick = function(){ viewHome(); scrollTop(); };
+  document.getElementById("see-review").onclick = function(){ viewList("r"); };
+}
+
+/* ---------------- 词单 ---------------- */
+function viewList(status){
+  clearTimers(); scrollTop();
+  var isReview = status === "r";
+  var words = WORDS.filter(function(w){ return statusOf(w.key) === status; })
+    .sort(function(a, b){ return (S.progress[b.key].t || 0) - (S.progress[a.key].t || 0); });
+
+  app.innerHTML = topbar() +
+  '<div class="page">' +
+    "<h1>" + (isReview ? "待复习" : "已掌握") + "</h1>" +
+    '<p class="sub">' + (isReview
+      ? "共 " + words.length + " 个，第 7 天总复习会一起刷。被判定错杀的词，点「移出」就算已掌握——反馈时记得把这个词告诉我。"
+      : "共 " + words.length + " / 200 个。觉得其实没记住的，可以移回待复习，第 7 天再过一遍。") + "</p>" +
+    (words.length > 8 ? '<input class="search" id="search" type="text" placeholder="搜单词或中文意思" autocomplete="off">' : "") +
+    '<div class="list-card" id="list"></div>' +
+    '<button class="btn ghost" id="back" style="margin-top:14px">返回首页</button>' +
+  "</div>" + nav(isReview ? "review" : "home");
+  bindNav();
+  document.getElementById("back").onclick = function(){ viewHome(); scrollTop(); };
+
+  function render(q){
+    var shown = words.filter(function(w){
+      return !q || w.word.toLowerCase().indexOf(q) >= 0 || w.zh.indexOf(q) >= 0;
+    });
+    document.getElementById("list").innerHTML = shown.length ? shown.map(function(w){
+      return '<div class="list-item"><div style="min-width:0"><span class="w latin">' + esc(w.word) + "</span>" +
+        (w.ipa ? '<span class="i">/' + esc(w.ipa) + "/</span>" : "") +
+        '<div class="z">' + esc(w.zh) + "</div></div>" +
+        '<button class="btn ghost small" data-move="' + esc(w.key) + '">' + (isReview ? "移出" : "移回待复习") + "</button></div>";
+    }).join("") : '<div class="empty">' + (words.length
+      ? "<b>没搜到</b>换个拼法试试。"
+      : isReview ? "<b>待复习是空的</b>要么还没开始背，要么全过了。回首页开始今天的词。"
+                 : "<b>还没有已掌握的词</b>背完第一批就有了。") + "</div>";
+    document.querySelectorAll("[data-move]").forEach(function(b){
+      b.onclick = function(){
+        S.progress[b.dataset.move] = { s: isReview ? "m" : "r", t: Date.now() };
+        save(); viewList(status);
+      };
+    });
+  }
+  render("");
+  var search = document.getElementById("search");
+  if (search) search.addEventListener("input", function(){ render(search.value.trim().toLowerCase()); });
+}
+
+/* ---------------- 生词本 ---------------- */
+function viewCustom(msg, isErr){
+  clearTimers(); scrollTop();
+  var pending = S.customs.filter(function(c){ return c.status === "pending"; }).length;
+  app.innerHTML = topbar() +
+  '<div class="page">' +
+    "<h1>生词本</h1>" +
+    '<p class="sub">做题时遇到的生词加进来，会排进下一次背诵，在当天要背的词之外再加。在试用版 200 词里的不用填意思，系统自己带出来，还会标成待复习；不在的，填它在题目里的意思。</p>' +
+    '<section class="card form">' +
+      '<label for="cw">生词</label><input id="cw" type="text" placeholder="比如 resilient" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+      '<label for="czh">意思（在 200 词里可不填）</label><input id="czh" type="text" placeholder="它在题目里的中文意思" autocomplete="off">' +
+      '<div class="' + (isErr ? "err" : "okmsg") + '" id="msg">' + esc(msg || "") + "</div>" +
+      '<button class="btn" id="add" style="margin-top:2px">加入生词本</button>' +
+    "</section>" +
+    '<h2 style="font-size:17px;font-weight:800;margin:20px 0 10px">已加的生词' + (pending ? " · " + pending + " 个待背" : "") + "</h2>" +
+    '<div class="list-card">' + (S.customs.length ? S.customs.slice().reverse().map(function(c){
+      return '<div class="list-item"><div style="min-width:0"><span class="w latin">' + esc(c.word) + "</span> " +
+        '<span class="badge' + (c.status === "pending" ? " custom" : "") + '">' + (c.status === "pending" ? "待背" : "已背") + "</span>" +
+        (c.inBank ? ' <span class="badge">200词内</span>' : "") +
+        '<div class="z">' + esc(c.zh) + "</div></div>" +
+        '<button class="btn ghost small" data-del="' + c.id + '">删除</button></div>';
+    }).join("") : '<div class="empty"><b>还没有生词</b>下次做阅读遇到不认识的，顺手加进来。</div>') + "</div>" +
+  "</div>" + nav("custom");
+  bindNav();
+
+  function showErr(t){
+    var m = document.getElementById("msg");
+    m.className = "err"; m.textContent = t;
+  }
+  function add(){
+    var word = document.getElementById("cw").value.trim();
+    var zh = document.getElementById("czh").value.trim();
+    if (!word) return showErr("先输入生词。");
+    if (!/^[A-Za-z][A-Za-z'’\-\s.]*$/.test(word)) return showErr("生词填英文就行，中文意思填下面那格。");
+    var bank = BY_KEY[word.toLowerCase()];
+    if (!bank && !zh){ document.getElementById("czh").focus(); return showErr("「" + word + "」不在试用版 200 词里，填一下它在题目里的意思，不然没法判定。"); }
+    var dup = S.customs.find(function(c){ return c.word.toLowerCase() === word.toLowerCase() && c.status === "pending"; });
+    if (dup) return showErr("「" + word + "」已经在生词本里待背了，不用重复加。");
+    S.customs.push({
+      id: S.nextCustomId++, word: bank ? bank.word : word,
+      zh: zh || bank.zh, inBank: !!bank, status: "pending"
+    });
+    if (bank) S.progress[bank.key] = { s:"r", t:Date.now() };
+    save();
+    viewCustom(bank
+      ? "「" + bank.word + "」在 200 词里，已标成待复习，排进下一次背诵。"
+      : "「" + word + "」已加入，下一次背诵会带上它。", false);
+  }
+  document.getElementById("add").onclick = add;
+  document.getElementById("czh").addEventListener("keydown", function(e){ if (e.key === "Enter") add(); });
+  document.querySelectorAll("[data-del]").forEach(function(b){
+    b.onclick = function(){
+      var id = Number(b.dataset.del);
+      S.customs = S.customs.filter(function(c){ return c.id !== id; });
+      if (S.batch) S.batch.items = S.batch.items.filter(function(it, i){ return it.c !== id || i < S.batch.pos; });
+      save(); viewCustom();
+    };
+  });
+}
+
+viewHome();
+</script>
+</body>
+</html>
