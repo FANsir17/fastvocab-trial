@@ -565,7 +565,7 @@ function judge(answer, zh){
 var LS_KEY = "fastvocab-trial-200-v1";
 var storageOk = true;
 function freshState(){
-  return { v:1, mode:"keyboard", autoSpeak:true, cycleStart:null, progress:{}, batch:null, customs:[], nextCustomId:1 };
+  return { v:1, mode:"keyboard", autoSpeak:true, countdown:true, cycleStart:null, progress:{}, batch:null, customs:[], nextCustomId:1 };
 }
 var S = (function(){
   try{
@@ -577,6 +577,7 @@ var S = (function(){
   }catch(e){ storageOk = false; }
   return freshState();
 })();
+function countdownOn(){ return S.countdown !== false; } /* 五秒倒计时默认开，设置里可关 */
 function save(){
   try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }
   catch(e){ storageOk = false; }
@@ -826,8 +827,8 @@ function bindFeedback(){
 /* ---------------- 首页 ---------------- */
 var MODES = [
   { id:"voice", name:"语音", ic:IC.mic, desc:"按住按钮说出中文意思，松开就核对。手不用碰键盘，最快。" },
-  { id:"keyboard", name:"打字", ic:IC.keys, desc:"打字输入中文意思，停下来自动核对。哪个浏览器都能用。" },
-  { id:"self", name:"自评", ic:IC.eye, desc:"先想意思，再看中文，自己点认识 / 不认识，点完立刻下一个。" }
+  { id:"keyboard", name:"打字", ic:IC.keys, desc:"点输入框才开始 5 秒倒计时，打字输入中文意思，停下来自动核对。哪个浏览器都能用。" },
+  { id:"self", name:"自评", ic:IC.eye, desc:"看词先想意思，5 秒后自动出中文，自己点认识 / 不认识，点完立刻下一个。" }
 ];
 /* ---------------- 词书 ----------------
    按词量从少到多往后加（六级 5,407 词比考研、雅思大，所以排在它们后面）。
@@ -984,6 +985,9 @@ function viewHome(){
       '<div class="auto-row"><div class="t"><b>自动发音</b>' +
       "<p>每个词出来自动读一遍，不用再点喇叭。答案页配了例句，有常用搭配的词还会列几个固定搭配，例句也能点着听。</p></div>" +
       '<button class="switch" id="auto-switch" role="switch" aria-checked="' + (S.autoSpeak !== false) + '" aria-label="自动发音"><i></i></button></div>' +
+      '<div class="auto-row"><div class="t"><b>五秒倒计时</b>' +
+      "<p>默认开。打字点进输入框才开始计时，语音按住说话才开始，自评看词 5 秒自动出中文。关掉后不自动核对、也不自动出中文，节奏完全自己掌握。</p></div>" +
+      '<button class="switch" id="countdown-switch" role="switch" aria-checked="' + countdownOn() + '" aria-label="五秒倒计时"><i></i></button></div>' +
     "</section>" +
 
     '<div class="listlinks">' +
@@ -1035,6 +1039,11 @@ function viewHome(){
     save();
     if (!S.autoSpeak) stopSpeech();
   };
+  document.getElementById("countdown-switch").onclick = function(){
+    S.countdown = !countdownOn();
+    this.setAttribute("aria-checked", String(S.countdown));
+    save();
+  };
   var startBtn = document.getElementById("start");
   if (canStart) startBtn.onclick = function(){ ensureBatch(); viewStudy(); };
   document.querySelectorAll("[data-mode]").forEach(function(b){
@@ -1050,8 +1059,8 @@ function viewHome(){
       '<button class="btn danger small" id="reset-yes" style="flex:1">确定清空</button></div></div>';
     document.getElementById("reset-no").onclick = function(){ document.getElementById("reset-area").innerHTML = ""; };
     document.getElementById("reset-yes").onclick = function(){
-      var mode = S.mode;
-      S = freshState(); S.mode = mode; save(); viewHome(); scrollTop();
+      var mode = S.mode, autoSpeak = S.autoSpeak, countdown = S.countdown;
+      S = freshState(); S.mode = mode; S.autoSpeak = autoSpeak; S.countdown = countdown; save(); viewHome(); scrollTop();
     };
   };
 }
@@ -1075,7 +1084,7 @@ function viewStudy(){
   if (S.mode === "self"){
     action = '<button class="btn" id="reveal">想好了，看中文</button><div id="self-area"></div>';
   } else if (S.mode === "keyboard"){
-    action = '<input id="answer" type="text" placeholder="输入中文意思，认出 1 个就算过" autocomplete="off" autocapitalize="off" enterkeyhint="done" aria-label="中文意思">' +
+    action = '<input id="answer" type="text" placeholder="' + (countdownOn() ? "点这里开始计时，输入中文意思" : "输入中文意思，认出 1 个就算过") + '" autocomplete="off" autocapitalize="off" enterkeyhint="done" aria-label="中文意思">' +
              '<button class="btn" id="submit">核对</button><div id="result"></div>';
   } else {
     action = '<div class="transcript" id="transcript">按住下面的按钮，说出中文意思</div>' +
@@ -1099,9 +1108,11 @@ function viewStudy(){
       '<div class="word latin">' + esc(view.word) + "</div>" +
       '<div class="ipa-row">' + (view.ipa ? '<span class="ipa">/' + esc(view.ipa) + "/</span>" : "") +
         '<button class="speak" id="speak" aria-label="听发音">' + IC.speaker + "</button>" +
-        '<button class="auto-chip' + (S.autoSpeak !== false ? " on" : "") + '" id="auto-chip" aria-pressed="' + (S.autoSpeak !== false) + '">自动发音 ' + (S.autoSpeak !== false ? "开" : "关") + "</button></div>" +
+        '<button class="auto-chip' + (S.autoSpeak !== false ? " on" : "") + '" id="auto-chip" aria-pressed="' + (S.autoSpeak !== false) + '">自动发音 ' + (S.autoSpeak !== false ? "开" : "关") + "</button>" +
+        '<button class="auto-chip' + (countdownOn() ? " on" : "") + '" id="countdown-chip" aria-pressed="' + countdownOn() + '">5秒倒计时 ' + (countdownOn() ? "开" : "关") + "</button></div>" +
       '<div class="ask">' + (rep ? "刚才没答对的，隔了几个词又来了。这次答对才算过关。"
-        : (S.mode === "self" ? "先在心里说出意思，再看中文" : "认出 1 个意思就算过 · 近义词也算")) + "</div>" +
+        : (S.mode === "self" ? (countdownOn() ? "先在心里说出意思，5 秒后自动出中文" : "先在心里说出意思，再看中文")
+          : (S.mode === "keyboard" && countdownOn() ? "点输入框开始 5 秒倒计时 · 认出 1 个意思就算过" : "认出 1 个意思就算过 · 近义词也算"))) + "</div>" +
     "</section>" +
     '<div class="answer-area">' + action + "</div>" +
     '<div class="study-foot">' +
@@ -1121,10 +1132,23 @@ function viewStudy(){
     this.textContent = "自动发音 " + (S.autoSpeak ? "开" : "关");
     if (S.autoSpeak) speak(view.word); else stopSpeech();
   };
+  document.getElementById("countdown-chip").onclick = function(){
+    S.countdown = !countdownOn(); save();
+    if (studyRevealed){
+      this.className = "auto-chip" + (S.countdown ? " on" : "");
+      this.setAttribute("aria-pressed", String(S.countdown));
+      this.textContent = "5秒倒计时 " + (S.countdown ? "开" : "关");
+      document.getElementById("mode-note").textContent =
+        "5秒倒计时已" + (S.countdown ? "开" : "关") + "，接下来都按这个来；当前词的结果不变。";
+      return;
+    }
+    clearTimers(); stopVoice(); stopSpeech();
+    viewStudy(); /* 同一个词重新渲染，计时按新设置走 */
+  };
   /* 自动发音：词一出来就读（在点「开始/下一个」这次点击里同步触发，iPhone Safari 才不拦） */
   if (S.autoSpeak !== false) speak(view.word);
   /* 背词进行中切模式：当前词和进度都不动（pos/批次/已过关数原样），
-     计时按新模式重新开始（打字重新倒计时、语音按住才计时、自评不计时）。
+     计时按新模式重新开始（打字点输入框才计时、语音按住才计时、自评 5 秒自动出中文；倒计时关掉时都不计时）。
      答案已经揭晓的词不重答：只换设置，接下来按新模式背。 */
   document.querySelectorAll("[data-study-mode]").forEach(function(b){
     b.onclick = function(){
@@ -1273,11 +1297,20 @@ function showResult(view, pos, answerText, r){
 function setupSelf(view, pos){
   var num = document.getElementById("timer-num");
   var bar = document.getElementById("timerbar");
-  if (bar) bar.style.width = "0%";
-  if (num) num.textContent = "自评";
-  document.getElementById("reveal").onclick = function(){
+  var cd = null, revealed = false;
+  if (countdownOn()){
+    if (num) num.textContent = "";
+    cd = startCountdown(reveal); /* 看词 5 秒自动出中文 */
+  } else {
+    if (bar) bar.style.width = "0%";
+    if (num) num.textContent = "倒计时关";
+  }
+  function reveal(){
+    if (revealed) return; revealed = true;
+    if (cd) cd.stop("");
+    if (bar) bar.style.width = "0%";
     studyRevealed = true;
-    this.style.display = "none";
+    document.getElementById("reveal").style.display = "none";
     var last = pos + 1 >= S.batch.items.length;
     document.getElementById("self-area").innerHTML =
       '<div class="zh-box">' + esc(view.zh) + "</div>" +
@@ -1289,25 +1322,44 @@ function setupSelf(view, pos){
     bindDetail(view);
     document.getElementById("known").onclick = function(){ recordAnswer(view, pos, true); nextWord(); };
     document.getElementById("unknown").onclick = function(){ recordAnswer(view, pos, false); nextWord(); };
-  };
+  }
+  document.getElementById("reveal").onclick = reveal;
 }
 
 function setupKeyboard(view, pos){
   var input = document.getElementById("answer");
-  var done = false;
-  var cd = startCountdown(function(){ submit(); });
+  var done = false, started = false, cd = null;
+  var bar = document.getElementById("timerbar");
+  var num = document.getElementById("timer-num");
+  if (countdownOn()){
+    if (bar) bar.style.width = "100%";
+    if (num) num.textContent = "点输入框开始";
+  } else {
+    if (bar) bar.style.width = "0%";
+    if (num) num.textContent = "倒计时关";
+  }
+  function startTimer(){
+    if (done || started || !countdownOn()) return;
+    started = true;
+    if (num) num.textContent = "";
+    cd = startCountdown(function(){ submit(); });
+  }
   function submit(){
     if (done) return; done = true;
-    cd.stop("");
+    if (cd) cd.stop("");
     input.disabled = true; input.style.display = "none"; /* 你答的在结果里有，收起输入框给例句和「下一个」让地方 */
     var b = document.getElementById("submit");
     if (b) b.style.display = "none";
     showResult(view, pos, input.value, judge(input.value, view.zh));
   }
-  input.addEventListener("input", function(){ if (!done) cd.reset(); });
+  /* 点击/点进输入框才开倒计时（外接蓝牙键盘也一样，先点一下输入框）。
+     倒计时开着时不自动聚焦，否则一出词就开始计时了。 */
+  input.addEventListener("focus", startTimer);
+  input.addEventListener("pointerdown", startTimer);
+  input.addEventListener("input", function(){ startTimer(); if (!done && cd) cd.reset(); });
   input.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); submit(); } });
   document.getElementById("submit").onclick = submit;
-  setTimeout(function(){ try{ input.focus({ preventScroll:true }); }catch(e){ input.focus(); } }, 60);
+  if (!countdownOn()) setTimeout(function(){ try{ input.focus({ preventScroll:true }); }catch(e){ input.focus(); } }, 60);
 }
 
 function setupVoice(view, pos){
@@ -1316,8 +1368,8 @@ function setupVoice(view, pos){
   var transcript = document.getElementById("transcript");
   var bar = document.getElementById("timerbar");
   var num = document.getElementById("timer-num");
-  if (bar) bar.style.width = "100%";
-  if (num) num.textContent = "";
+  if (bar) bar.style.width = countdownOn() ? "100%" : "0%";
+  if (num) num.textContent = countdownOn() ? "" : "倒计时关";
 
   if (!SR){
     transcript.textContent = "这个浏览器不支持语音识别。";
@@ -1373,7 +1425,7 @@ function setupVoice(view, pos){
     rec.lang = "zh-CN"; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
     lastSound = Date.now();
     /* 静默超时自动核对：有识别结果就重置 */
-    cd = startCountdown(finish);
+    cd = countdownOn() ? startCountdown(finish) : null; /* 关掉倒计时就只靠松开核对 */
     rec.onresult = function(ev){
       lastSound = Date.now();
       if (cd) cd.reset();
