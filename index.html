@@ -316,6 +316,17 @@
   .badge{ font-size:12px; font-weight:800; padding:2px 10px; border-radius:99px; background:var(--bg); color:var(--muted); border:1px solid var(--line); }
   .badge.custom{ background:var(--notice); color:var(--notice-ink); border-color:var(--notice-line); }
   .badge.review{ background:var(--red-soft); color:var(--red); border-color:transparent; }
+  .badge.rare{ background:var(--blue-soft); color:var(--blue-d); border-color:var(--line); }
+  .zh-label{ font-size:13px; font-weight:700; color:var(--blue-d); margin-top:14px; text-align:center; }
+  .zh-label + .zh-box{ margin-top:7px; }
+  .sense-box{ text-align:left; padding:6px 18px; }
+  .sense-check{
+    display:flex; align-items:center; gap:12px; margin:0; padding:13px 2px;
+    font-size:20px; font-weight:700; color:var(--ink); cursor:pointer; line-height:1.45;
+  }
+  .sense-check + .sense-check{ border-top:1px solid var(--line); }
+  .sense-check input{ width:24px; height:24px; flex:none; margin:0; accent-color:var(--blue); cursor:pointer; }
+  .sense-check input:checked + span{ color:var(--blue-d); }
   .word{ font-size:clamp(38px,10.5vw,58px); font-weight:800; letter-spacing:-.025em; line-height:1.12; margin:10px 0 2px; overflow-wrap:anywhere; }
   .ipa-row{ display:flex; align-items:center; justify-content:center; gap:10px; min-height:40px; flex-wrap:wrap; }
   .ipa{ color:var(--muted); font-size:18px; }
@@ -556,17 +567,79 @@ function senseCovered(alts, answer){
 function judge(answer, zh){
   var ans = normalize(answer);
   var senses = parseSenses(zh);
-  if (!ans) return { pass:false, matched:0, total:senses.length };
-  var matched = 0;
-  senses.forEach(function(alts){ if (senseCovered(alts, ans)) matched++; });
-  return { pass: matched >= 1, matched: matched, total: senses.length };
+  if (!ans) return { pass:false, matched:0, matchedIdx:[], total:senses.length };
+  var matched = 0, matchedIdx = [];
+  senses.forEach(function(alts, i){ if (senseCovered(alts, ans)){ matched++; matchedIdx.push(i); } });
+  return { pass: matched >= 1, matched: matched, matchedIdx: matchedIdx, total: senses.length };
+}
+
+/* ---------------- 熟词僻义 ----------------
+   语音/打字答出的意思，系统逐个义项记住（开关关着也记，打开就能用）；
+   自评出中文后每个意思可勾选，勾上的是会的、没勾的是不会的，勾选结果同样记下来。
+   开关打开后：显示中文只显示不会的；只需要答不会的意思，答已经会的也算过（不判错、不触发补出现），
+   但不会的意思没答全之前，这个词留在待复习，第 7 天还会再考不会的。 */
+function senseParts(zh){
+  /* 与 parseSenses 同一套拆法，额外保留原文片段用于显示；sig 是义项的身份，释义改版对不上就当不会，安全 */
+  var cleaned = String(zh || "").replace(POS_RE, "$1").replace(/&/g, "；");
+  var parts = [];
+  cleaned.split(/[；;]/).forEach(function(part){
+    var alts = part.split(/[，,、\/]/)
+      .map(function(x){ return normalize(x.replace(/[（(].*?[）)]/g, "")); })
+      .filter(function(x){ return x.length >= 1; });
+    if (alts.length) parts.push({ alts:Array.from(new Set(alts)), text:part.trim() });
+  });
+  if (!parts.length) parts.push({ alts:[normalize(zh)], text:String(zh || "") });
+  parts.forEach(function(p){ p.sig = p.alts.join("|"); });
+  return parts;
+}
+function senseStoreKey(view){ return view.key || ("c" + view.customId); }
+function viewSenseInfo(view){
+  var parts = senseParts(view.zh);
+  var known = (S.senses && S.senses[senseStoreKey(view)]) || [];
+  var knownIdx = [], targetIdx = [];
+  parts.forEach(function(p, i){ (known.indexOf(p.sig) >= 0 ? knownIdx : targetIdx).push(i); });
+  return { parts:parts, knownIdx:knownIdx, targetIdx:targetIdx,
+           knownCount:knownIdx.length, targetCount:targetIdx.length, total:parts.length };
+}
+function recordKnownSenses(view, idxList, parts){
+  if (!idxList || !idxList.length) return;
+  if (!S.senses) S.senses = {};
+  var k = senseStoreKey(view);
+  var cur = S.senses[k] || (S.senses[k] = []);
+  idxList.forEach(function(i){
+    var sig = parts[i] && parts[i].sig;
+    if (sig && cur.indexOf(sig) < 0) cur.push(sig);
+  });
+}
+function displayZhFor(view, info){
+  info = info || viewSenseInfo(view);
+  /* 还没记录到会的意思（或全都会了）时显示全部；只会一部分时只显示不会的 */
+  if (!rareOn() || !info.knownCount || !info.targetCount) return view.zh;
+  return info.targetIdx.map(function(i){ return info.parts[i].text; }).join("；");
+}
+function zhLabelFor(info){
+  if (!rareOn() || !info.knownCount) return "";
+  if (!info.targetCount) return "这个词的意思你都会了，下面是全部意思";
+  return "只显示你不会的 " + info.targetCount + " 个意思 · 已经会的 " + info.knownCount + " 个不再显示";
+}
+function answerWithSenses(view, text){
+  var pre = viewSenseInfo(view);
+  var r = judge(text, view.zh);
+  recordKnownSenses(view, r.matchedIdx, pre.parts);
+  var post = viewSenseInfo(view);
+  r.rare = {
+    knownBefore: pre.knownCount, targetBefore: pre.targetCount,
+    matchedTarget: r.matchedIdx.filter(function(i){ return pre.targetIdx.indexOf(i) >= 0; }).length,
+    remainingTarget: post.targetCount
+  };
+  return r;
 }
 
 /* ---------------- 状态（本机浏览器） ---------------- */
 var LS_KEY = "fastvocab-trial-200-v1";
 var storageOk = true;
 function freshState(){
-  return { v:1, mode:"keyboard", autoSpeak:true, countdown:true, cycleStart:null, progress:{}, batch:null, customs:[], nextCustomId:1 };
+  return { v:1, mode:"keyboard", autoSpeak:true, countdown:true, rareOnly:false, senses:{}, cycleStart:null, progress:{}, batch:null, customs:[], nextCustomId:1 };
 }
 var S = (function(){
   try{
@@ -579,6 +652,7 @@ var S = (function(){
   return freshState();
 })();
 function countdownOn(){ return S.countdown !== false; } /* 五秒倒计时默认开，设置里可关 */
+function rareOn(){ return S.rareOnly === true; } /* 熟词僻义默认关，设置里打开 */
 function save(){
   try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }
   catch(e){ storageOk = false; }
@@ -656,13 +730,14 @@ function ensureBatch(){
   if (!S.batch || S.batch.date !== today){
     var plan = planToday();
     S.batch = {
-      date: today, day: plan.day, pos: 0, everWrong: {}, repeatTarget: {},
+      date: today, day: plan.day, pos: 0, everWrong: {}, repeatTarget: {}, rareLeft: {},
       baseTotal: plan.words.length,
       items: plan.words.map(function(w){ return { k:w.key, u:w.key, rep:0 }; })
     };
   }
   if (!S.batch.everWrong) S.batch.everWrong = {};
   if (!S.batch.repeatTarget) S.batch.repeatTarget = {};
+  if (!S.batch.rareLeft) S.batch.rareLeft = {};
   if (!S.batch.baseTotal) S.batch.baseTotal = batchTotal(S.batch);
   /* 生词排入下一次背诵：待背生词附加到今天批次末尾（今天批次里已有这个词就不重复） */
   var inBatch = {};
@@ -695,6 +770,7 @@ function recordAnswer(view, pos, pass, opts){
   var batch = S.batch, it = batch.items[pos], u = uidOf(it);
   if (!batch.everWrong) batch.everWrong = {};
   if (!batch.repeatTarget) batch.repeatTarget = {};
+  if (!batch.rareLeft) batch.rareLeft = {};
   var wasWrong = it.r === false; /* 同一次出现重答时，上一回的判定 */
   /* 今天这个词已经出现几次（算上这一次；按队列位置数，返回重答不重复计数） */
   var seen = 0;
@@ -714,8 +790,11 @@ function recordAnswer(view, pos, pass, opts){
   }
   var target = batch.repeatTarget[u] || 0;
   var remaining = target ? Math.max(0, target - seen) : 0; /* 今天还要再出现几次 */
+  /* 熟词僻义：答已经会的意思也算过，但不会的意思没答全，这个词留在待复习 */
+  if (opts && opts.rareLeft === true) batch.rareLeft[u] = 1;
+  else if (opts && opts.rareLeft === false) delete batch.rareLeft[u];
   /* 错过一次就待复习（当天补满只是过关，不取消第 7 天）；一次没错才算已掌握 */
-  if (view.key) S.progress[view.key] = { s: batch.everWrong[u] ? "r" : "m", t: Date.now() };
+  if (view.key) S.progress[view.key] = { s: (batch.everWrong[u] || batch.rareLeft[u]) ? "r" : "m", t: Date.now() };
   if (view.customId){
     var c = S.customs.find(function(x){ return x.id === view.customId; });
     /* 补出现没满之前生词仍是待背：今天没背完，明天还会排进来 */
@@ -731,7 +810,7 @@ function recordAnswer(view, pos, pass, opts){
     gap = at - pos - 1; /* 中间隔几个词再来（批次快结束时不够 5 个，就排在最后） */
   }
   save();
-  return { gap: gap, everWrong: !!batch.everWrong[u], rep: it.rep || 0,
+  return { gap: gap, everWrong: !!batch.everWrong[u], rareLeft: !!batch.rareLeft[u], rep: it.rep || 0,
            seen: seen, target: target, remaining: remaining };
 }
 
@@ -852,7 +931,7 @@ function bindFeedback(){
 var MODES = [
   { id:"voice", name:"语音", ic:IC.mic, desc:"按住按钮说出中文意思，松开就核对。手不用碰键盘，最快。" },
   { id:"keyboard", name:"打字", ic:IC.keys, desc:"点输入框才开始 5 秒倒计时，打字输入中文意思，停下来自动核对。哪个浏览器都能用。" },
-  { id:"self", name:"自评", ic:IC.eye, desc:"看词先想意思，5 秒后自动出中文，自己点认识 / 不认识，点完立刻下一个。" }
+  { id:"self", name:"自评", ic:IC.eye, desc:"看词先想意思，5 秒后自动出中文，勾上会的意思（没勾的就是不会的），再点认识 / 不认识。" }
 ];
 /* ---------------- 词书 ----------------
    按词量从少到多往后加（六级 5,407 词比考研、雅思大，所以排在它们后面）。
@@ -1012,6 +1091,9 @@ function viewHome(){
       '<div class="auto-row"><div class="t"><b>五秒倒计时</b>' +
       "<p>默认开。打字点进输入框才开始计时，语音按住说话才开始，自评看词 5 秒自动出中文。关掉后不自动核对、也不自动出中文，节奏完全自己掌握。</p></div>" +
       '<button class="switch" id="countdown-switch" role="switch" aria-checked="' + countdownOn() + '" aria-label="五秒倒计时"><i></i></button></div>' +
+      '<div class="auto-row"><div class="t"><b>熟词僻义</b>' +
+      "<p>专门只记不会的意思。打开后，已经答对过的意思不再考：显示中文只显示你不会的，语音、打字只需要答不会的意思，答已经会的也算过。答出的意思系统会记住（自评出中文后勾上会的意思，没勾的就是不会的），越背越只剩僻义。</p></div>" +
+      '<button class="switch" id="rare-switch" role="switch" aria-checked="' + rareOn() + '" aria-label="熟词僻义"><i></i></button></div>' +
     "</section>" +
 
     '<div class="listlinks">' +
@@ -1068,6 +1150,11 @@ function viewHome(){
     this.setAttribute("aria-checked", String(S.countdown));
     save();
   };
+  document.getElementById("rare-switch").onclick = function(){
+    S.rareOnly = !rareOn();
+    this.setAttribute("aria-checked", String(S.rareOnly));
+    save();
+  };
   var startBtn = document.getElementById("start");
   if (canStart) startBtn.onclick = function(){ ensureBatch(); viewStudy(); };
   document.querySelectorAll("[data-mode]").forEach(function(b){
@@ -1078,13 +1165,13 @@ function viewHome(){
   document.getElementById("go-custom").onclick = viewCustom;
   document.getElementById("reset").onclick = function(){
     document.getElementById("reset-area").innerHTML =
-      '<div class="reset-box">已掌握、待复习、生词本和七天循环都会清掉，从第 1 天重新开始。确定？' +
+      '<div class="reset-box">已掌握、待复习、生词本、熟词僻义记录和七天循环都会清掉，从第 1 天重新开始。确定？' +
       '<div class="row" style="margin-top:12px"><button class="btn ghost small" id="reset-no" style="flex:1">不清空</button>' +
       '<button class="btn danger small" id="reset-yes" style="flex:1">确定清空</button></div></div>';
     document.getElementById("reset-no").onclick = function(){ document.getElementById("reset-area").innerHTML = ""; };
     document.getElementById("reset-yes").onclick = function(){
-      var mode = S.mode, autoSpeak = S.autoSpeak, countdown = S.countdown;
-      S = freshState(); S.mode = mode; S.autoSpeak = autoSpeak; S.countdown = countdown; save(); viewHome(); scrollTop();
+      var mode = S.mode, autoSpeak = S.autoSpeak, countdown = S.countdown, rareOnly = S.rareOnly;
+      S = freshState(); S.mode = mode; S.autoSpeak = autoSpeak; S.countdown = countdown; S.rareOnly = rareOnly; save(); viewHome(); scrollTop();
     };
   };
 }
@@ -1099,7 +1186,12 @@ function viewStudy(){
   if (!view){ batch.pos++; save(); return viewStudy(); }
   var pos = batch.pos, total = batchTotal(batch), cleared = clearedCount(batch);
   var rep = batch.items[pos].rep || 0;
+  var senseInfo = viewSenseInfo(view);
+  var rareActive = rareOn() && senseInfo.knownCount > 0 && senseInfo.targetCount > 0;
   var badges = "";
+  if (rareOn()) badges += '<span class="badge rare">熟词僻义' +
+    (rareActive ? " · 只考不会的 " + senseInfo.targetCount + " 个意思"
+      : senseInfo.targetCount ? "开着" : " · 这个词都会了") + "</span>";
   if (rep) badges += '<span class="badge review">答错过 · ' +
     (rep <= REPEAT_EXTRA ? "补出现 " + rep + "/" + REPEAT_EXTRA : "今天第 " + (rep + 1) + " 次出现") + "</span>";
   if (view.isCustom) badges += '<span class="badge custom">生词本</span>';
@@ -1109,12 +1201,22 @@ function viewStudy(){
   if (S.mode === "self"){
     action = '<button class="btn" id="reveal">想好了，看中文</button><div id="self-area"></div>';
   } else if (S.mode === "keyboard"){
-    action = '<input id="answer" type="text" placeholder="' + (countdownOn() ? "点这里开始计时，输入中文意思" : "输入中文意思，认出 1 个就算过") + '" autocomplete="off" autocapitalize="off" enterkeyhint="done" aria-label="中文意思">' +
+    action = '<input id="answer" type="text" placeholder="' + (rareActive ? "输入你不会的意思，答已经会的也算过" : countdownOn() ? "点这里开始计时，输入中文意思" : "输入中文意思，认出 1 个就算过") + '" autocomplete="off" autocapitalize="off" enterkeyhint="done" aria-label="中文意思">' +
              '<button class="btn" id="submit">核对</button><div id="result"></div>';
   } else {
-    action = '<div class="transcript" id="transcript">按住下面的按钮，说出中文意思</div>' +
+    action = '<div class="transcript" id="transcript">' + (rareActive ? "按住下面的按钮，说出你不会的意思（说已经会的也算过）" : "按住下面的按钮，说出中文意思") + "</div>" +
              '<button class="btn hold-btn" id="hold"><span class="pulse"></span><span id="hold-text">按住说话</span></button><div id="result"></div>';
   }
+
+  var askText;
+  if (rep) askText = rep < REPEAT_EXTRA
+    ? "答错后补出现的第 " + rep + "/" + REPEAT_EXTRA + " 次，隔几个词还会再来，补满才算今天过关。"
+    : "答错后补出现的最后一次，这次之后今天就过关了，第 7 天再复习。";
+  else if (S.mode === "self") askText = countdownOn() ? "先在心里说出意思，5 秒后自动出中文" : "先在心里说出意思，再看中文";
+  else askText = S.mode === "keyboard" && countdownOn() ? "点输入框开始 5 秒倒计时 · 认出 1 个意思就算过" : "认出 1 个意思就算过 · 近义词也算";
+  if (rareActive) askText += (askText.slice(-1) === "。" ? "" : "。") +
+    (S.mode === "self" ? "熟词僻义开着，出中文时只显示你不会的，勾上会的意思。"
+                       : "熟词僻义开着，只需要答你不会的意思，答已经会的也算过。");
 
   app.innerHTML = '<div class="study">' +
     '<div class="study-top">' +
@@ -1134,12 +1236,9 @@ function viewStudy(){
       '<div class="ipa-row">' + (view.ipa ? '<span class="ipa">/' + esc(view.ipa) + "/</span>" : "") +
         '<button class="speak" id="speak" aria-label="听发音">' + IC.speaker + "</button>" +
         '<button class="auto-chip' + (S.autoSpeak !== false ? " on" : "") + '" id="auto-chip" aria-pressed="' + (S.autoSpeak !== false) + '">自动发音 ' + (S.autoSpeak !== false ? "开" : "关") + "</button>" +
-        '<button class="auto-chip' + (countdownOn() ? " on" : "") + '" id="countdown-chip" aria-pressed="' + countdownOn() + '">5秒倒计时 ' + (countdownOn() ? "开" : "关") + "</button></div>" +
-      '<div class="ask">' + (rep ? (rep < REPEAT_EXTRA
-          ? "答错后补出现的第 " + rep + "/" + REPEAT_EXTRA + " 次，隔几个词还会再来，补满才算今天过关。"
-          : "答错后补出现的最后一次，这次之后今天就过关了，第 7 天再复习。")
-        : (S.mode === "self" ? (countdownOn() ? "先在心里说出意思，5 秒后自动出中文" : "先在心里说出意思，再看中文")
-          : (S.mode === "keyboard" && countdownOn() ? "点输入框开始 5 秒倒计时 · 认出 1 个意思就算过" : "认出 1 个意思就算过 · 近义词也算"))) + "</div>" +
+        '<button class="auto-chip' + (countdownOn() ? " on" : "") + '" id="countdown-chip" aria-pressed="' + countdownOn() + '">5秒倒计时 ' + (countdownOn() ? "开" : "关") + "</button>" +
+        '<button class="auto-chip' + (rareOn() ? " on" : "") + '" id="rare-chip" aria-pressed="' + rareOn() + '">熟词僻义 ' + (rareOn() ? "开" : "关") + "</button></div>" +
+      '<div class="ask">' + askText + "</div>" +
     "</section>" +
     '<div class="answer-area">' + action + "</div>" +
     '<div class="study-foot">' +
@@ -1171,6 +1270,19 @@ function viewStudy(){
     }
     clearTimers(); stopVoice(); stopSpeech();
     viewStudy(); /* 同一个词重新渲染，计时按新设置走 */
+  };
+  document.getElementById("rare-chip").onclick = function(){
+    S.rareOnly = !rareOn(); save();
+    if (studyRevealed){
+      this.className = "auto-chip" + (S.rareOnly ? " on" : "");
+      this.setAttribute("aria-pressed", String(S.rareOnly));
+      this.textContent = "熟词僻义 " + (S.rareOnly ? "开" : "关");
+      document.getElementById("mode-note").textContent =
+        "熟词僻义已" + (S.rareOnly ? "开" : "关") + "，接下来都按这个来；当前词的结果不变。";
+      return;
+    }
+    clearTimers(); stopVoice(); stopSpeech();
+    viewStudy(); /* 同一个词重新渲染，提示和显示范围按新设置走 */
   };
   /* 自动发音：词一出来就读（在点「开始/下一个」这次点击里同步触发，iPhone Safari 才不拦） */
   if (S.autoSpeak !== false) speak(view.word);
@@ -1279,7 +1391,11 @@ function bindDetail(view){
 
 function showResult(view, pos, answerText, r){
   studyRevealed = true;
-  var rec = recordAnswer(view, pos, r.pass);
+  var rare = r.rare || { knownBefore:0, targetBefore:r.total, matchedTarget:r.matched, remainingTarget:0 };
+  var rec = recordAnswer(view, pos, r.pass,
+    { rareLeft: rareOn() ? rare.remainingTarget > 0 : (r.pass ? false : undefined) });
+  var postInfo = viewSenseInfo(view);
+  var zhLabel = zhLabelFor(postInfo);
   var box = document.getElementById("result");
   if (!box) return;
   var last = pos + 1 >= S.batch.items.length;
@@ -1297,12 +1413,24 @@ function showResult(view, pos, answerText, r){
   } else if (rec.everWrong){
     note = "今天过关了。这个词错过一次，第 7 天总复习还会再过一遍。";
   }
+  if (rareOn() && rare.remainingTarget > 0 && r.pass){
+    note = (note ? note + " " : "") + (rare.matchedTarget
+      ? "不会的意思还剩 " + rare.remainingTarget + " 个，这个词先放待复习，第 7 天还会再考不会的。"
+      : "你答的是已经会的意思，也算过。不会的意思还剩 " + rare.remainingTarget + " 个，看下面记一下；这个词先放待复习，第 7 天还会再考不会的。");
+  } else if (rareOn() && rare.remainingTarget > 0 && !r.pass && rare.knownBefore > 0){
+    note = (note ? note + " " : "") + "下面只显示你不会的 " + rare.remainingTarget + " 个意思，记住它。";
+  } else if (rareOn() && !rare.remainingTarget && rare.knownBefore > 0 && r.pass){
+    note = (note ? note + " " : "") + "这个词的意思你都会了。";
+  }
   box.innerHTML =
     '<div class="result ' + (r.pass ? "ok" : "no") + '">' +
       '<div class="verdict">' + (r.pass ? IC.checkBig + "对了" : IC.crossBig + (normalize(answerText) ? "不对" : "没答上来")) + "</div>" +
       (normalize(answerText) ? '<div class="yours">你答的：<b>' + esc(answerText.trim()) + "</b>" +
-        (r.total > 1 ? " · 这个词有 " + r.total + " 个意思，你认出了 " + r.matched + " 个" : "") + "</div>" : "") +
-      '<div class="zh-box">' + esc(view.zh) + "</div>" +
+        (r.total > 1 ? (rareOn() && rare.knownBefore > 0
+          ? " · 不会的意思有 " + rare.targetBefore + " 个，这次认出了 " + rare.matchedTarget + " 个"
+          : " · 这个词有 " + r.total + " 个意思，你认出了 " + r.matched + " 个") : "") + "</div>" : "") +
+      (zhLabel ? '<div class="zh-label">' + esc(zhLabel) + "</div>" : "") +
+      '<div class="zh-box">' + esc(displayZhFor(view, postInfo)) + "</div>" +
       detailHtml(view) +
       (note ? '<div class="muted" style="margin-top:10px;line-height:1.65">' + esc(note) + "</div>" : "") +
       '<button class="btn" id="next">' + (last ? "看今天的结果" : "下一个") + "</button>" +
@@ -1318,6 +1446,8 @@ function showResult(view, pos, answerText, r){
     var noteEl = box.querySelector(".muted");
     if (noteEl) noteEl.textContent = rec2.remaining > 0
       ? "算你对，这次不算答错。但之前错过一次，今天还差 " + rec2.remaining + " 次补满才算过关，第 7 天还会复习。反馈时记得把这个词告诉我，我修判定。"
+      : rec2.rareLeft
+      ? "算你对，这次不算答错。不会的意思还没答全，这个词先放待复习，第 7 天还会再考不会的。反馈时记得把这个词告诉我，我修判定。"
       : rec2.everWrong
       ? "今天过关了。之前错过一次，第 7 天还会复习。反馈时记得把这个词告诉我，我修判定。"
       : "已改成已掌握，不用再出现。反馈时记得把这个词告诉我，我修判定。";
@@ -1349,26 +1479,84 @@ function setupSelf(view, pos){
     var last = pos + 1 >= S.batch.items.length;
     var rep = S.batch.items[pos].rep || 0;
     /* 首次点不认识：今天再出现 3 次；补出现期间点认识/不认识都不改变剩余次数 */
+    var info = viewSenseInfo(view);
+    var zhLabel = zhLabelFor(info);
+    /* 显示哪些义项：熟词僻义开着且只会一部分时只显示不会的（勾上=这个其实会）；
+       其他情况显示全部，已记录会的预先勾上，取消勾选就是改记为不会 */
+    var displayed = (rareOn() && info.knownCount && info.targetCount)
+      ? info.targetIdx
+      : info.parts.map(function(_, i){ return i; });
+    var preChecked = displayed.filter(function(i){ return info.knownIdx.indexOf(i) >= 0; });
+    function statusText(checkedCount){
+      if (!checkedCount) return "勾上你会的意思，没勾的记为不会；显示的都会就直接点「认识」。";
+      if (checkedCount < displayed.length)
+        return "已勾 " + checkedCount + " 个会的意思，没勾的 " + (displayed.length - checkedCount) + " 个记为不会，这个词会进待复习。";
+      return "显示的意思都会了。";
+    }
     var rule = rep === 0
-      ? "认出 1 个意思就算认识。点不认识，今天会再出现 " + REPEAT_EXTRA + " 次（间隔约 " + REPEAT_GAP + " 个词），补满才算过关；第 7 天也要复习。别骗自己。"
+      ? "勾上会的意思、没勾的记为不会，系统会记住；熟词僻义开着时，之后只显示和只考没勾的。"
+        + "点不认识，今天会再出现 " + REPEAT_EXTRA + " 次（间隔约 " + REPEAT_GAP + " 个词），补满才算过关；第 7 天也要复习。别骗自己。"
       : rep < REPEAT_EXTRA
-      ? "这是答错后补出现的第 " + rep + "/" + REPEAT_EXTRA + " 次，点完过几个词还会再来 " + (REPEAT_EXTRA - rep) + " 次，补满才算今天过关；第 7 天也要复习。别骗自己。"
-      : "这是答错后补出现的最后一次，点完今天就过关了；第 7 天也要复习。别骗自己。";
+      ? "这是答错后补出现的第 " + rep + "/" + REPEAT_EXTRA + " 次，勾选照样记下来；点完过几个词还会再来 " + (REPEAT_EXTRA - rep) + " 次，补满才算今天过关；第 7 天也要复习。别骗自己。"
+      : "这是答错后补出现的最后一次，勾选照样记下来；点完今天就过关了；第 7 天也要复习。别骗自己。";
     var lastNote = rep === 0
       ? "认识这个，今天就背完了；不认识，它还会再出现 " + REPEAT_EXTRA + " 次。"
       : rep < REPEAT_EXTRA
       ? "补出现还没满，点完它马上还会再来，还差 " + (REPEAT_EXTRA - rep) + " 次。"
       : "点完这个，今天就背完了。";
     document.getElementById("self-area").innerHTML =
-      '<div class="zh-box">' + esc(view.zh) + "</div>" +
+      (zhLabel ? '<div class="zh-label">' + esc(zhLabel) + "</div>" : "") +
+      '<div class="zh-box sense-box">' + displayed.map(function(i){
+        return '<label class="sense-check"><input type="checkbox" data-sense="' + i + '"' +
+          (preChecked.indexOf(i) >= 0 ? " checked" : "") + "><span>" + esc(info.parts[i].text) + "</span></label>";
+      }).join("") + "</div>" +
+      '<p class="muted" id="sense-status" style="text-align:center;margin:10px 0 0;line-height:1.65">' + statusText(preChecked.length) + "</p>" +
       detailHtml(view) +
       '<p class="muted" style="text-align:center;margin:12px 0 2px;line-height:1.65">' + rule + "</p>" +
       '<div class="row"><button class="btn danger" id="unknown">不认识</button>' +
       '<button class="btn" id="known">认识</button></div>' +
       (last ? '<div class="muted" style="text-align:center;margin-top:10px">' + lastNote + "</div>" : "");
     bindDetail(view);
-    document.getElementById("known").onclick = function(){ recordAnswer(view, pos, true); nextWord(); };
-    document.getElementById("unknown").onclick = function(){ recordAnswer(view, pos, false); nextWord(); };
+    var touched = false;
+    function checkedIdx(){
+      return Array.from(document.querySelectorAll("[data-sense]"))
+        .filter(function(el){ return el.checked; })
+        .map(function(el){ return Number(el.dataset.sense); });
+    }
+    document.querySelectorAll("[data-sense]").forEach(function(el){
+      el.addEventListener("change", function(){
+        touched = true;
+        document.getElementById("sense-status").textContent = statusText(checkedIdx().length);
+      });
+    });
+    /* 勾选结果记为已会义项：显示过的义项以这次勾选为准（没勾的改记为不会），没显示的已会义项保留 */
+    function syncSenses(checked){
+      if (!S.senses) S.senses = {};
+      var k = senseStoreKey(view);
+      var cur = (S.senses[k] || []).filter(function(sig){
+        return displayed.every(function(i){ return info.parts[i].sig !== sig; });
+      });
+      checked.forEach(function(i){
+        var sig = info.parts[i].sig;
+        if (cur.indexOf(sig) < 0) cur.push(sig);
+      });
+      if (cur.length) S.senses[k] = cur; else delete S.senses[k];
+      return viewSenseInfo(view);
+    }
+    document.getElementById("known").onclick = function(){
+      var checked = checkedIdx();
+      /* 没动过勾选直接点认识 = 显示的意思都会（保住自评的速度）；动过勾选就以勾选为准 */
+      if (!touched && !checked.length) checked = displayed.slice();
+      var post = syncSenses(checked);
+      /* 没勾的意思还没会：这个词进待复习，之后再考没勾的 */
+      recordAnswer(view, pos, true, { rareLeft: post.targetCount > 0 });
+      nextWord();
+    };
+    document.getElementById("unknown").onclick = function(){
+      var post = syncSenses(checkedIdx());
+      recordAnswer(view, pos, false, { rareLeft: post.targetCount > 0 });
+      nextWord();
+    };
   }
   document.getElementById("reveal").onclick = reveal;
 }
@@ -1397,7 +1585,7 @@ function setupKeyboard(view, pos){
     input.disabled = true; input.style.display = "none"; /* 你答的在结果里有，收起输入框给例句和「下一个」让地方 */
     var b = document.getElementById("submit");
     if (b) b.style.display = "none";
-    showResult(view, pos, input.value, judge(input.value, view.zh));
+    showResult(view, pos, input.value, answerWithSenses(view, input.value));
   }
   /* 点击/点进输入框才开倒计时（外接蓝牙键盘也一样，先点一下输入框）。
      倒计时开着时不自动聚焦，否则一出词就开始计时了。 */
@@ -1445,7 +1633,7 @@ function setupVoice(view, pos){
     /* 等最后一句识别结果回来再判 */
     var t = setTimeout(function(){
       btn.style.display = "none"; transcript.style.display = "none";
-      showResult(view, pos, heard, judge(heard, view.zh));
+      showResult(view, pos, heard, answerWithSenses(view, heard));
     }, 550);
     timers.push(t);
   }
