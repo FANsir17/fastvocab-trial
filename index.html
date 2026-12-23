@@ -981,7 +981,8 @@ var SYNONYMS = [
 ["严重","剧烈","激烈"],["可用","现成"],
 ["理发店","剪头发","剪发"],["咨询","征求意见"],["投递","送信","寄信"],
 ["不做","不干"],["查阅","查字典","查词典"],
-["有苦味","苦味","苦的","发苦"],["使惊奇","使惊讶","令人惊讶","令人惊奇"]
+["有苦味","苦味","苦的","发苦"],["使惊奇","使惊讶","令人惊讶","令人惊奇"],
+["日期","日子"]
 ];
 /* 资源扩展子集（生成方式见本节开头）：EXTRA_SYN 按义项说法扩展近义/口语说法，
    WORD_EXTRA 按英文词补 ECDICT 里的其它译法（答出词库释义之外的真义项也算对）。 */
@@ -1890,7 +1891,7 @@ function parenAlts(seg){
   }
   return out;
 }
-function judge(answer, zh){
+function judge(answer, zh, word){
   /* 一次答了几个说法（抛弃、舍弃）：逐个判，全部是同义说法才算对；
      混进一个相关词（自助服务、自我保护）说明没真正掌握，判错，不靠蒙。
      「不是抛弃，是放弃」先否定再纠正的，否定那截不算数。 */
@@ -1906,12 +1907,17 @@ function judge(answer, zh){
     });
     if (segs.length === 1) answer = segs[0];
     else if (segs.length > 1){
-      var results = segs.map(function(x){ return judge(x, zh); });
+      var results = segs.map(function(x){ return judge(x, zh, word); });
       var union = [];
       results.forEach(function(r){
         r.matchedIdx.forEach(function(i){ if (union.indexOf(i) < 0) union.push(i); });
       });
-      return { pass: results.every(function(r){ return r.pass; }),
+      var allPass = results.every(function(r){ return r.pass; });
+      var anyReview = results.some(function(r){ return r.review; });
+      var bad = results.filter(function(r){ return !r.pass; })[0];
+      return { pass: allPass, verdict: allPass ? "CORRECT" : "INCORRECT",
+               review: anyReview, stage: anyReview ? "REVIEW" : (allPass ? "CORRECT" : "INCORRECT"),
+               reason: bad ? bad.reason : (anyReview ? "复核后确认是这个词义" : ""),
                matched: union.length, matchedIdx: union,
                total: results[0].total };
     }
@@ -1961,11 +1967,214 @@ function judge(answer, zh){
         .filter(function(a){ return a.length >= 1; });
     });
   }
-  if (!ans) return { pass:false, matched:0, matchedIdx:[], total:senses.length };
+  if (!ans) return { pass:false, verdict:"INCORRECT", review:false, stage:"INCORRECT",
+                     reason:"没答出这个词的意思", matched:0, matchedIdx:[], total:senses.length };
   var matched = 0, matchedIdx = [];
   senses.forEach(function(alts, i){ if (senseCovered(alts, ans)){ matched++; matchedIdx.push(i); } });
-  return { pass: matched >= 1, matched: matched, matchedIdx: matchedIdx, total: senses.length };
+  if (matched >= 1)
+    return { pass:true, verdict:"CORRECT", review:false, stage:"CORRECT", reason:"",
+             matched:matched, matchedIdx:matchedIdx, total:senses.length };
+  /* 确定性规则没命中：接近的答案进入 REVIEW，结合英语单词、要求释义、用户回答
+     做深入语义判断（核心义是否完整、关键限定有没有丢/多、类别有没有变），
+     不直接放行也不直接判错；明显无关的直接 INCORRECT。 */
+  var rv = reviewJudge(ans, senses, word, zh);
+  return { pass: rv.pass, verdict: rv.pass ? "CORRECT" : "INCORRECT",
+           review: rv.review, stage: rv.review ? "REVIEW" : "INCORRECT",
+           reason: rv.reason,
+           matched: rv.pass ? 1 : 0,
+           matchedIdx: rv.pass ? [rv.senseIdx] : [], total: senses.length };
 }
+
+/* ---------------- REVIEW 深入语义判断 ----------------
+   判断的是「有没有掌握这个英语词的词义」，不是两个中文词像不像：
+   同时看英语单词（word）、当前要求释义（senses）、用户回答（ans）。
+   复核只接受核心义完整保留的说法：口语框架（心情愉快、买东西、把东西抛弃了）、
+   不改变词义的修饰（大餐厅）、复合词里一个成分换成真同义词（截止日子=截止日期）、
+   定义式说法（自己动手的服务=自助服务、保护自己=自我保护）。
+   以下一律复核后判错：只答一部分遗漏关键限定（服务/青春/土地）、多了改变类别或
+   范围的限定（自助餐厅≠餐厅、服务员≠服务、影响力≠影响）、相关但不同
+   （自我保护≠自助服务、销售≠购买、结果≠影响）、上下位/因果代替同义、否定说法。
+   不用余弦相似度或模糊字符串匹配：每条接受都必须能说清核心义为什么没变。 */
+var PHRASE_SYN = [
+  ["自己动手","自助"],["自己来做","自助"],["自个儿动手","自助"],["自己操作","自助"],
+  ["保护自己","自我保护"],["保护自身","自我保护"],["防卫自己","自卫"],
+  ["花钱买","购买"],["教书的人","老师"],["治病的人","医生"]
+];
+var FRAME_WORDS = ["我觉得","我认为","心情","心里","心境","感觉","感到","觉得",
+  "一种","一个","这个","那个","人们","大家","东西","事情","行为","状态","活动",
+  "时候","方面","情况","起来","下去","出来","一下","一点","一些","有点儿","有点",
+  "非常","十分","特别","比较","正在","已经","可以","令人","让人","使人",
+  "把","被","将","它","他","她","我","你","的","了","着","过","很","真","太","更","最",
+  "挺","蛮","是","会","能","去","来","在","还","也","都","就","才","又","再","给","让","使"];
+var INCIDENTAL_MOD = ["美味","好吃","漂亮","好看","舒服","干净","大","小","新","旧","好","坏"];
+function stripFrame(s){
+  var changed = true;
+  while (changed && s.length > 1){
+    changed = false;
+    var lists = [FRAME_WORDS, INCIDENTAL_MOD];
+    for (var li = 0; li < lists.length && !changed; li++){
+      for (var i = 0; i < lists[li].length; i++){
+        var w = lists[li][i];
+        if (s.length > w.length && s.slice(0, w.length) === w){ s = s.slice(w.length); changed = true; break; }
+        if (s.length > w.length && s.slice(-w.length) === w){ s = s.slice(0, -w.length); changed = true; break; }
+      }
+    }
+  }
+  return s;
+}
+function variantListForAlt(alt){
+  var cand = [alt];
+  var normedAlt = judgeNorm(alt);
+  if (normedAlt.length >= 2 || alt.length === 1) cand.push(normedAlt);
+  if (alt.length >= 3) cand.push(alt + "地");
+  return Array.from(new Set([].concat.apply([],
+    cand.map(function(a){ return variantsOf(a); }))));
+}
+function reviewJudge(ans, senses, word, zh){
+  var core = stripJudgeFiller(ans);
+  var perSense = senses.map(function(alts){
+    var vs = [];
+    alts.forEach(function(a){ variantListForAlt(a).forEach(function(v){
+      if (vs.indexOf(v) < 0) vs.push(v);
+    }); });
+    return vs;
+  });
+  var allVariants = [].concat.apply([], perSense);
+  /* 是否值得复核：与某个可接受说法有实质交集（包含/被包含/共享两字/只差一字/
+     定义式说法命中），否则是明显不同的意思，直接判错，不进 REVIEW */
+  var phraseHit = PHRASE_SYN.some(function(pr){ return core.indexOf(pr[0]) >= 0; });
+  var near = phraseHit || allVariants.some(function(v){
+    if (!v) return false;
+    /* 单字说法（买/卖）带宾语答（买东西）也要复核；共享一个实字（如自我保护
+       与自助服务共享「自」）说明是相关说法，进 REVIEW 说清为什么不对，
+       进复核不等于放宽：通过仍须核心义完整保留 */
+    if (v.length === 1) return core.length > 1 && (core[0] === v || core[core.length - 1] === v);
+    if (core.indexOf(v) >= 0 || v.indexOf(core) >= 0) return true;
+    for (var i = 0; i < core.length; i++)
+      if ("的了着过是".indexOf(core[i]) < 0 && v.indexOf(core[i]) >= 0) return true;
+    if (core.length === v.length){
+      var diff = 0;
+      for (var j = 0; j < v.length; j++) if (core[j] !== v[j]) diff++;
+      if (diff === 1) return true;
+    }
+    return false;
+  });
+  if (!near)
+    return { pass:false, review:false,
+             reason:"答的是另一个意思，不是「" + (word || "这个词") + "」的词义" };
+  /* 否定说法复核也不放行（不是抛弃、不喜欢、没那么重要） */
+  var negated = allVariants.some(function(v){
+    var at = core.indexOf(v);
+    return at > 0 && /(不是|并非|没有|没|不|别|无|非|未)$/.test(core.slice(0, at)) &&
+           !/(不得不|不能不|不是不|没有不|并非不)$/.test(core.slice(0, at));
+  }) || (/^(不|没|无|非|别|未)/.test(core) &&
+         !allVariants.some(function(v){ return v[0] === core[0]; }));
+  if (negated)
+    return { pass:false, review:true, reason:"复核：这是对词义的否定说法，不算掌握" };
+  /* 定义式说法先换成标准说法，再走同一套核心义检查（保护自己→自我保护，
+     换完和自助服务比对仍然不同，照样判错） */
+  var expanded = core;
+  PHRASE_SYN.forEach(function(pr){
+    if (expanded.indexOf(pr[0]) >= 0) expanded = expanded.split(pr[0]).join(pr[1]);
+  });
+  var stripped = stripFrame(expanded.replace(/的/g, ""));
+  for (var si = 0; si < perSense.length; si++){
+    var vs = perSense[si];
+    for (var vi = 0; vi < vs.length; vi++){
+      var v = vs[vi];
+      if (!v) continue;
+      /* 口语框架/不改变词义的修饰去掉后，核心义完整等于可接受说法 */
+      if (stripped === v || stripFrame(expanded) === v)
+        return { pass:true, review:true, senseIdx:si,
+                 reason:"复核：去掉口语说法后，核心意思就是这个词义" };
+      /* 复合词一个成分换成真同义词，其余成分和结构不变（截止日子=截止日期）；
+         相关词换不出来：自我保护的「保护」和自助服务的「服务」不是同义词 */
+      if (v.length >= 3 && expanded.length >= 3){
+        var groups = [];
+        synMap.forEach(function(g){ groups.push(g); });
+        for (var gi = 0; gi < groups.length; gi++){
+          var g = groups[gi];
+          for (var ai = 0; ai < g.length; ai++){
+            var a = g[ai];
+            if (a.length < 2 || expanded.indexOf(a) < 0) continue;
+            for (var bi = 0; bi < g.length; bi++){
+              var b = g[bi];
+              if (b === a || b.length < 2 || v.indexOf(b) < 0) continue;
+              if (expanded.split(a).join(b) === v ||
+                  stripFrame(expanded.split(a).join(b)) === v)
+                return { pass:true, review:true, senseIdx:si,
+                         reason:"复核：只是把「" + a + "」换成同义的「" + b + "」，核心意思没变" };
+            }
+          }
+        }
+      }
+    }
+  }
+  /* 复核后判错：说清是哪一种没掌握 */
+  for (var sj = 0; sj < perSense.length; sj++){
+    for (var vj = 0; vj < perSense[sj].length; vj++){
+      var vv = perSense[sj][vj];
+      if (vv.length >= 3 && core.length >= 1 && core.length < vv.length &&
+          vv.indexOf(core) >= 0)
+        return { pass:false, review:true,
+                 reason:"复核：只答了「" + core + "」这一部分，漏了关键限定，核心意思不完整" };
+      if (vv.length >= 2 && core.length > vv.length && core.indexOf(vv) >= 0)
+        return { pass:false, review:true,
+                 reason:"复核：多了改变类别或范围的限定，和这个词义不是一回事" };
+    }
+  }
+  if (KNOWN_TERMS[core] || KNOWN_TERMS[stripped])
+    return { pass:false, review:true,
+             reason:"复核：答的是相关但不同的意思，不是「" + (word || "这个词") + "」的词义" };
+  return { pass:false, review:true,
+           reason:"复核：只是相关或接近，不完全相同，没有准确掌握这个词义" };
+}
+/* 判题测试集：相同/简称全称/同义词/接近不完全/相关不同/部分正确/多义词，
+   改判定后跑 runJudgeTests() 检查，不靠感觉。expect 为是否应判对。 */
+var JUDGE_TESTS = [
+  ["相同","happy","高兴","高兴",true],["相同","Sunday","星期日","星期日",true],
+  ["简称全称","Sunday","星期日","周日",true],["简称全称","Sunday","星期日","礼拜天",true],
+  ["简称全称","gay","（男）同性恋的","男同",true],["简称全称","deadline","最后期限","截止日",true],
+  ["简称全称","email","电子邮件","邮件",true],
+  ["同义词","happy","高兴","开心",true],["同义词","buy","购买","买",true],
+  ["同义词","happy","高兴","心情愉快",true],["同义词","buy","购买","买东西",true],
+  ["同义词","deadline","截止日期","截止日子",true],
+  ["同义词","self-service","自助服务","自己动手的服务",true],
+  ["同义词","self-defense","自我保护","保护自己",true],
+  ["同义词","restaurant","餐厅","大餐厅",true],
+  ["接近不完全","happy","高兴","兴奋",false],["接近不完全","happy","高兴","满意",false],
+  ["接近不完全","happy","高兴","喜欢",false],
+  ["相关不同","self-service","自助服务","自我保护",false],
+  ["相关不同","self-defense","自我保护","自助服务",false],
+  ["相关不同","buy","购买","销售",false],["相关不同","buy","购买","卖东西",false],
+  ["同义词","sell","销售","卖东西",true],
+  ["相关不同","influence","影响","结果",false],
+  ["相关不同","restaurant","餐厅","自助餐厅",false],
+  ["相关不同","service","服务","服务员",false],
+  ["相关不同","influence","影响","影响力",false],
+  ["部分正确","self-service","自助服务","服务",false],
+  ["部分正确","self-service","自助服务","自助",false],
+  ["部分正确","adolescence","青春期","青春",false],
+  ["部分正确","plot","小块土地","土地",false],
+  ["部分正确","hopeless","没有希望","希望",false],
+  ["部分正确","uncertain","不确定","确定",false],
+  ["多义词","deliver","投递；分娩","分娩",true],
+  ["多义词","deliver","投递；分娩","投递",true],
+  ["多义词","deliver","投递；分娩","邮包",false],
+  ["多义词","bank","银行；河岸","河岸",true],
+  ["多义词","bank","银行；河岸","钱",false],
+  ["多义词","match","比赛；火柴","火柴",true]
+];
+function runJudgeTests(){
+  var failed = [];
+  JUDGE_TESTS.forEach(function(c){
+    var r = judge(c[3], c[2], c[1]);
+    if (r.pass !== c[4]) failed.push({ cat:c[0], word:c[1], zh:c[2], answer:c[3],
+      expect:c[4], got:r.pass, verdict:r.verdict, review:r.review, reason:r.reason });
+  });
+  return { total:JUDGE_TESTS.length, passed:JUDGE_TESTS.length - failed.length, failed:failed };
+}
+if (typeof window !== "undefined") window.runJudgeTests = runJudgeTests;
 
 /* ---------------- 词性 ----------------
    释义里本来就埋了 n./v./a. 这类缩写（还有 v./n. 双词性、老生词本里粘连的写法），
@@ -2164,24 +2373,44 @@ function learnAnswer(view, text){
   save();
   return true;
 }
+function logJudgeCase(view, text, r){
+  if (!S.judgeLog) S.judgeLog = [];
+  S.judgeLog.push({ t:Date.now(), word:view.word, zh:view.zh, answer:String(text || "").trim(),
+    verdict:r.verdict || (r.pass ? "CORRECT" : "INCORRECT"), review:!!r.review,
+    pass:!!r.pass, reason:r.reason || "", overridden:false });
+  if (S.judgeLog.length > 200) S.judgeLog.splice(0, S.judgeLog.length - 200);
+  save();
+}
+function markJudgeOverride(view, text){
+  if (!S.judgeLog) return;
+  for (var i = S.judgeLog.length - 1; i >= 0; i--){
+    var e = S.judgeLog[i];
+    if (e.word === view.word && e.answer === String(text || "").trim() && !e.pass){
+      e.overridden = true; save(); return;
+    }
+  }
+}
 function answerWithSenses(view, text){
   var pre = viewSenseInfo(view);
-  var r = judge(text, view.zh);
+  var r = judge(text, view.zh, view.word);
   if (!r.pass){
     /* ECDICT 里这个英文词的其它译法也算对（词库释义没收的真义项，
        如 deliver 的分娩/发表、acute 的尖锐/激烈），不算判定错杀 */
     var extra = WORD_EXTRA[view.key] || [];
     if (extra.length && senseCovered(extra, judgeNorm(text), true)){
-      r.pass = true;
+      r.pass = true; r.verdict = "CORRECT";
       r.matched = 1;
       r.matchedIdx = [pre.targetIdx.length ? pre.targetIdx[0] : 0];
     }
   }
   if (!r.pass && learnedAnswers(view).indexOf(judgeNorm(text)) >= 0){
-    r.pass = true;
+    r.pass = true; r.verdict = "CORRECT"; r.reason = "";
     r.matched = 1;
     r.matchedIdx = [pre.targetIdx.length ? pre.targetIdx[0] : 0];
   }
+  /* 记录复核与判错案例（本机，和进度一起存），方便后续完善判定；
+     用户点「我其实答对了」时会把对应案例标成误判 */
+  if ((r.review || !r.pass) && normalize(text)) logJudgeCase(view, text, r);
   recordKnownSenses(view, r.matchedIdx, pre.parts);
   var post = viewSenseInfo(view);
   r.rare = {
@@ -2196,7 +2425,7 @@ function answerWithSenses(view, text){
 var LS_KEY = "fastvocab-trial-200-v1";
 var storageOk = true;
 function freshState(){
-  return { v:1, mode:"keyboard", autoSpeak:true, countdown:true, rareOnly:false, senses:{}, learned:{}, cycleStart:null, progress:{}, batch:null, customs:[], nextCustomId:1 };
+  return { v:1, mode:"keyboard", autoSpeak:true, countdown:true, rareOnly:false, senses:{}, learned:{}, judgeLog:[], cycleStart:null, progress:{}, batch:null, customs:[], nextCustomId:1 };
 }
 var S = (function(){
   try{
@@ -3172,6 +3401,8 @@ function showResult(view, pos, answerText, r){
         (r.total > 1 ? (rareOn() && rare.knownBefore > 0
           ? " · 不会的意思有 " + rare.targetBefore + " 个，这次认出了 " + rare.matchedTarget + " 个"
           : " · 这个词有 " + r.total + " 个意思，你认出了 " + r.matched + " 个") : "") + "</div>" : "") +
+      ((r.review || (!r.pass && r.reason)) && normalize(answerText)
+        ? '<div class="muted" style="margin-top:6px;font-size:13px;line-height:1.6">' + esc(r.reason || "") + "</div>" : "") +
       (zhLabel ? '<div class="zh-label">' + esc(zhLabel) + "</div>" : "") +
       '<div class="zh-box">' + zhHtmlFor(view, postInfo) + "</div>" +
       detailHtml(view) +
@@ -3184,6 +3415,7 @@ function showResult(view, pos, answerText, r){
   var ov = document.getElementById("override");
   if (ov) ov.onclick = function(){
     var learned = learnAnswer(view, answerText);
+    markJudgeOverride(view, answerText);
     var rec2 = recordAnswer(view, pos, true, { override:true });
     box.querySelector(".result").className = "result ok";
     box.querySelector(".verdict").innerHTML = IC.checkBig + "算你对";
