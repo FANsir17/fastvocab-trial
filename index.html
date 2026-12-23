@@ -753,7 +753,10 @@ var DAILY = 100;
    出租汽车→出租车、鞋子→鞋）、程度与比较级（更/较/比较/最）、的/地/了、
    否定句（不/不是/并非+说法不算对，双重否定算肯定）。
    同义关系不传递合并：强壮≈结实≈坚固，但答强壮不算坚固。
-   尽量不让「意思对了却被判错」发生，也不让否定句和残片混过去。
+   单字只认完整说法本身：释义或同义组里本来就是单字（章/布/氢/扔/骂/懂）
+   才算对，只是多字说法里的一个字不算（fond 答爱、gay 答男、bitter 答苦
+   都不算，核心意思没答全）。尽量不让「意思对了却被判错」发生，
+   也不让否定句、残片和单字子串蹭义混过去。
    试用版：认出 1 个意思就算过。 */
 var POS_RE = /(^|[；;，,、\s])(n|v|vt|vi|adj|adv|prep|pron|conj|art|num|int|aux|modal|a|ad|pl|abbr|link-v)\.\s*/gi;
 var SYNONYMS = [
@@ -1429,9 +1432,11 @@ function judgeNorm(s){
   s = normalize(s).replace(/\uE000/g, "地").replace(/[A-Za-z.]+/g, "");
   s = s.replace(/[週禮棄愛國學書話語認識記賣買車門開關閉問題實應當將還進遠運達選邊裡麼這們個為與農區憶拋兩業別]/g,
     function(c){ return TRAD_MAP[c] || c; });
-  /* 被褥/被子/被窝/被单/被套的「被」是词本身（答被褥等不能剥成褥等），其余被动前缀才剥 */
+  /* 被褥/被子/被窝/被单/被套的「被」是词本身（答被褥等不能剥成褥等），其余被动前缀才剥；
+     太阳/太空/太极这类「太」也是词本身，不能剥成阳/空/极单字残片 */
   s = s.replace(/^(使|把)(?=..)/, "").replace(/^被(?![褥子窝单套])(?=..)/, "")
-       .replace(/^(太|挺|蛮)(?=.)/, "");
+       .replace(/^太(?![阳空极平后子太监医傅尉守岁古初虚上皇妃嫔])(?=.)/, "")
+       .replace(/^(挺|蛮)(?=.)/, "");
   /* 程度/比较级/最高级前缀归一：比较灵活=更灵活=灵活、更高=较高=高、
      最重要=重要、最主要=主要（重要与主要仍不互认，靠同义组分开） */
   s = s.replace(/^(更加|比较|较为|超级|格外|相当|尤其|更|较)(?=.)/, "")
@@ -1748,15 +1753,6 @@ var FRAGMENT_BLOCK = {};
  "没有","什么","怎么","可以","应该","意思","真的","非常","特别","一个","这个","那个",
  "就是","不是","起来","出来","一下","一点","一些","的人","指望",
  "不能","不会","不许","殖民","目的","根据","自己","范围"].forEach(function(w){ FRAGMENT_BLOCK[w] = 1; });
-var SINGLE_BLOCK = {};
-/* 单字答对只认核心字（苦/错/爱/攒/投/桨/网/闻这类），
-   大/小/店/人/天这类太泛的单字不算，免得乱判 */
-("不没无非别未有是的人大小好多上下来去里外前后中新旧老远近长高低快慢冷热干湿软浅满忙累饿渴痒麻酸甜辣咸香臭凉暖亮暗红白黑绿蓝黄紫灰粉金银铁木纸皮肉素荤生熟活死对我你他她它谁哪天日月年时分秒个这那还也都就只很太更最了的着过和与或但而因所虽什怎为么吗呢吧啊呀哦啦哇哈嘛地得把被使让给向从到在于以用跟同比较" +
- "店馆房室厅场会节礼拜服袋开关闭窗墙桌椅床柜箱盒瓶杯碗盘筷勺刀叉剪针线绳锁钥伞帽鞋裤衣" +
- "语文学科术法理心感觉信钱气血骨毛发眼睛耳朵鼻嘴舌齿脸头脖肩臂手指脚腿膝背胸腹腰臀肝肺肾胃肠脑脾胆筋脉泪涕尿屎屁咳嗽喷嚏笑哭喊叫静响声音乐歌舞戏影剧画书字词句页本卷册报笔墨砚" +
- "铜锡铅铝锌玉钻晶盐糖酱酒茶奶蛋菜饭面饼点吃喝尝道鲜腥膻骚胡同桥港站市城村乡镇省县州国" +
- "出入进退回返往来到达成就完毕始初先左右内中间旁侧处所者物事况形状样式方法位臵局部势"
-).split("").forEach(function(c){ SINGLE_BLOCK[c] = 1; });
 var BIGRAM_WEAK = { "遍及":1, "百万":1, "故事":1, "时间":1, "地方":1, "东西":1,
   "事情":1, "时候":1, "方面":1, "问题":1, "方式":1, "方法":1, "原因":1, "情况":1,
   "状态":1, "程度":1, "水平":1, "希望":1, "确定":1, "一样":1, "分开":1, "被占":1,
@@ -1815,7 +1811,8 @@ function variantsOf(alt){
   if (alt.slice(-1) === "躺" && alt.length > 1)
     (synMap.get("躺") || []).forEach(function(s){ out.add(s); });
   /* 标准化后只剩单字的变体不收（错过→错、丢掉→丢这类残片会蹭字），
-     原本就是单字的说法（攒/估/懂/淹）保留，靠单字防护规则匹配 */
+     原本就是单字的完整说法（攒/估/懂/淹）保留，靠规则 1 整答匹配；
+     多字说法里的单字不生成说法，答单字蹭不到义 */
   var list = Array.from(out)
     .map(function(w){ return judgeNorm(w); })
     .filter(function(v, i, arr){ return v.length >= 1; });
@@ -1873,15 +1870,10 @@ function senseCovered(alts, answer, direct){
           ra = v.indexOf(answer, ra + 1);
         }
       }
-      /* 3. 只答一个核心字（苦/错/爱/攒/投/桨/网/闻） */
-      if (answer.length === 1 && !SINGLE_BLOCK[answer] && v.length <= 4){
-        var sa = v.indexOf(answer);
-        while (sa >= 0){
-          if (!negatedInVariant(v, sa, answer)) return true;
-          sa = v.indexOf(answer, sa + 1);
-        }
-      }
-      /* 4. 少说一个字（没希望 vs 没有希望、自助餐 vs 自助餐厅），
+      /* 单字子串不算对：只答多字说法里的一个字（喜爱答爱、男同性恋答男、
+         苦味答苦、网络答网）核心意思没答全，一律判错。单字只有在它本身
+         就是完整说法时才走上面规则 1（章/布/扔/骂/懂这类）。 */
+      /* 3. 少说一个字（没希望 vs 没有希望、自助餐 vs 自助餐厅），
             少掉的是否定词不算（一样 vs 不一样、确定 vs 不确定） */
       if (answer.length >= 2 && !FRAGMENT_BLOCK[answer] &&
           v.length === answer.length + 1){
@@ -1895,7 +1887,7 @@ function senseCovered(alts, answer, direct){
             !(NEG_CHARS.indexOf(dropped) >= 0 &&
               NEG_CHARS.indexOf(answer[0]) < 0)) return true;
       }
-      /* 5. 两字说法中间插了字（出个价 vs 出价、理个发 vs 理发），中间是否定词不算 */
+      /* 4. 两字说法中间插了字（出个价 vs 出价、理个发 vs 理发），中间是否定词不算 */
       if (v.length === 2 && answer.length >= 3 && answer.length <= 6){
         var first = answer.indexOf(v[0]);
         while (first >= 0){
@@ -1910,7 +1902,7 @@ function senseCovered(alts, answer, direct){
           first = answer.indexOf(v[0], first + 1);
         }
       }
-      /* 6. 说法较长时，答出核心两字也算（卖面包的店 vs 面包店、理发的地方 vs 理发店），
+      /* 5. 说法较长时，答出核心两字也算（卖面包的店 vs 面包店、理发的地方 vs 理发店），
             通用两字和虚词两字不算 */
       if (v.length >= 3 && answer.length >= 3 &&
           NEG_CHARS.indexOf(v[0]) < 0){
@@ -1922,7 +1914,7 @@ function senseCovered(alts, answer, direct){
           if (ba >= 0 && !negatedAt(answer, ba, 2)) return true;
         }
       }
-      /* 7. 同音字错一个（烂用 vs 滥用、浓业 vs 农业、青春气 vs 青春期） */
+      /* 6. 同音字错一个（烂用 vs 滥用、浓业 vs 农业、青春气 vs 青春期） */
       if (v.length >= 2 && answer.length >= v.length){
         for (var hi = 0; hi + v.length <= answer.length; hi++){
           var diff = 0, diffAt = -1;
