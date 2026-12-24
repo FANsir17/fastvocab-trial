@@ -2496,13 +2496,14 @@ function planToday(){
   }
   return { day:day, words:picked, customs:c.pendingCustom };
 }
-/* 批次是一个会长大的队列：
-   首次答错/点不认识的词，今天还要再出现 3 次（加上首次共 4 次），每次间隔约 5 个词，
-   补满 3 次才算今天过关；补出现时再错也不叠加次数，不会无限循环。
+/* 批次是一个会长大的队列，答错滚动延后：
+   只要错一次（答错/点不认识），这个词后面就必须再出现 3 次，每次间隔约 5 个词；
+   这 3 次里任何一次又错，就从那次错之后再延 3 次，一直滚动，
+   直到最后一次答错之后又出现满 3 次且都没再错，才算今天过关。
    只要错过一次（everWrong），哪怕当天后来答对，也进待复习，第 7 天再处理。
    进度按「已过关的不同词数 / 本批词数」算，重现不把总数撑大。 */
 var REPEAT_GAP = 5;
-var REPEAT_EXTRA = 3; /* 首次答错后，再出现的次数 */
+var REPEAT_EXTRA = 3; /* 每次答错后，后面必须再出现的次数 */
 function uidOf(it){
   if (it.u) return it.u;
   if (it.k) return it.k;
@@ -2581,6 +2582,14 @@ function itemView(it){
   if (!w) return null;
   return { word:w.word, ipa:w.ipa, zh:w.zh, key:w.key, customId:null, isCustom:false };
 }
+function repeatState(batch, pos){
+  /* 当前这次出现算在内已经出现几次、答对的话后面还差几次补满（界面提示用） */
+  var u = uidOf(batch.items[pos]), seen = 0;
+  for (var i = 0; i <= pos; i++) if (uidOf(batch.items[i]) === u) seen++;
+  var target = (batch.repeatTarget || {})[u] || 0;
+  if (!target && batch.items[pos].rep) target = 1 + REPEAT_EXTRA; /* 旧版本批次兜底 */
+  return { seen:seen, target:target, remaining:Math.max(0, target - seen) };
+}
 function recordAnswer(view, pos, pass, opts){
   var batch = S.batch, it = batch.items[pos], u = uidOf(it);
   if (!batch.everWrong) batch.everWrong = {};
@@ -2595,13 +2604,23 @@ function recordAnswer(view, pos, pass, opts){
   it.r = !!pass;
   if (!pass){
     batch.everWrong[u] = 1;
-    /* 首次答错：今天还要再出现 3 次。之后补出现时再错不叠加，补满就过关 */
-    if (!batch.repeatTarget[u]) batch.repeatTarget[u] = seen + REPEAT_EXTRA;
-  } else if (seen === 1 && batch.repeatTarget[u] && (wasWrong || (opts && opts.override))){
-    /* 首次出现就改判答对（返回上一个改口，或判定错杀）：取消补出现；
-       改口的仍算错过一次进待复习，判定错杀的连待复习一起取消 */
-    delete batch.repeatTarget[u];
-    if (opts && opts.override) delete batch.everWrong[u];
+    /* 滚动延后：不管是首次还是补出现时答错，这次之后都必须再出现 3 次。
+       先记下这次错之前的目标，万一返回改口/判定错杀，能撤销这次的延后；
+       同一次出现重复答错不重复记，目标还是这次之后 3 次，不叠加。 */
+    if (it.prevTarget === undefined) it.prevTarget = batch.repeatTarget[u] || 0;
+    batch.repeatTarget[u] = seen + REPEAT_EXTRA;
+  } else if (wasWrong || (opts && opts.override)){
+    /* 同一次出现改判答对（返回上一个改口，或判定错杀）：撤销这次错带来的延后，
+       回到这次错之前的补出现进度；改口的仍算错过一次进待复习，
+       判定错杀且之前没错过的，连待复习一起取消 */
+    if (it.prevTarget !== undefined){
+      if (it.prevTarget) batch.repeatTarget[u] = it.prevTarget;
+      else delete batch.repeatTarget[u];
+      delete it.prevTarget;
+    } else if (seen === 1){
+      delete batch.repeatTarget[u]; /* 旧版本记录的首次答错，没有 prevTarget */
+    }
+    if (opts && opts.override && !batch.repeatTarget[u]) delete batch.everWrong[u];
   }
   var target = batch.repeatTarget[u] || 0;
   var remaining = target ? Math.max(0, target - seen) : 0; /* 今天还要再出现几次 */
@@ -2914,7 +2933,7 @@ function viewHome(){
     todayPos = clearedCount(batchToday);
     if (batchToday.pos < batchToday.items.length){
       startText = batchToday.pos > 0 ? "继续背 · 已过关 " + todayPos + " 词" : "开始今天的词";
-      startNote = "答错的今天还会再出现 3 次，间隔约 5 个词，补满才算过关。进度自动存，背到一半关掉也没事。";
+      startNote = "答错的后面还会再出现 3 次，间隔约 5 个词；补出现时再错，就再延 3 次。进度自动存，背到一半关掉也没事。";
     } else if (c.pendingCustom > 0){
       startText = "背生词本里的 " + c.pendingCustom + " 个生词";
       startNote = "今天的批次背完了，生词可以现在加背。";
@@ -2941,7 +2960,7 @@ function viewHome(){
       startNote = "200 个新词都见过了，剩下就是把没过的刷到过。";
     } else {
       startText = "开始今天的词 · 20 分钟";
-      startNote = "今天该背的都排好了，打开就背。答错的今天还会再出现 3 次，补满才算过关。";
+      startNote = "今天该背的都排好了，打开就背。答错的后面再出现 3 次，再错再延 3 次，补满才算过关。";
     }
   }
 
@@ -3102,7 +3121,7 @@ function viewFormal(){
       '<div><ul style="margin-top:0">' +
         "<li><div><b>六本词书全量</b> <span>— 高中 3500 四个阶段，四级、考研、雅思、六级、托福按词量往后加，每天 20 分钟</span></div></li>" +
         "<li><div><b>账号 + 云端进度</b> <span>— 换手机、换浏览器，进度都在，更新不清零</span></div></li>" +
-        "<li><div><b>语音 / 打字 / 自评，自动发音，例句和固定搭配</b> <span>— 就是你现在试的这套，错过的今天再出现 3 次</span></div></li>" +
+        "<li><div><b>语音 / 打字 / 自评，自动发音，例句和固定搭配</b> <span>— 就是你现在试的这套，错过的后面再出现 3 次，再错再延 3 次</span></div></li>" +
       "</ul>" +
       '<div class="price-row">' +
         '<div class="price"><b>9.9<small> 元/月</small></b><span>先试一个月</span></div>' +
@@ -3115,7 +3134,7 @@ function viewFormal(){
       "<h2>怎么背才不浪费时间</h2>" +
       '<div class="how">' +
         '<div><span class="n">1</span><div><b>每天 20 分钟</b><p>打开就背，今天该背的都排好了，不用自己做计划，也不用翻词表找词。</p></div></div>' +
-        '<div><span class="n">2</span><div><b>错过的再出现 3 次</b><p>没记住的词今天会再出现 3 次，间隔约 5 个词，补满才算过关；已经记住的，不反复浪费你的时间。</p></div></div>' +
+        '<div><span class="n">2</span><div><b>错过的再出现 3 次</b><p>没记住的词后面会再出现 3 次，间隔约 5 个词；这 3 次里再错，从那次起再延 3 次，一直滚动到补满才算过关。已经记住的，不反复浪费你的时间。</p></div></div>' +
         '<div><span class="n">3</span><div><b>判定认同义</b><p>说「周日」和「星期日」、「开心」和「高兴」都算对，简称和常见说法也认；但相关词不算，自助服务答成自我保护、购买答成销售都判错。真被判错了点一下「算我对」，这个说法就记住了，下次直接算对。</p></div></div>' +
       "</div>" +
     "</section>" +
@@ -3152,8 +3171,9 @@ function viewStudy(){
   if (rareOn()) badges += '<span class="badge rare">熟词僻义' +
     (rareActive ? " · 只考不会的 " + senseInfo.targetCount + " 个意思"
       : senseInfo.targetCount ? "开着" : " · 这个词都会了") + "</span>";
+  var repLeft = rep ? repeatState(batch, pos).remaining : 0;
   if (rep) badges += '<span class="badge review">答错过 · ' +
-    (rep <= REPEAT_EXTRA ? "补出现 " + rep + "/" + REPEAT_EXTRA : "今天第 " + (rep + 1) + " 次出现") + "</span>";
+    (repLeft > 0 ? "这次之后还要再来 " + repLeft + " 次" : "补出现最后一次") + "</span>";
   if (view.isCustom) badges += '<span class="badge custom">生词本</span>';
   if (batch.day === 7) badges += '<span class="badge">总复习</span>';
 
@@ -3169,9 +3189,9 @@ function viewStudy(){
   }
 
   var askText;
-  if (rep) askText = rep < REPEAT_EXTRA
-    ? "答错后补出现的第 " + rep + "/" + REPEAT_EXTRA + " 次，隔几个词还会再来，补满才算今天过关。"
-    : "答错后补出现的最后一次，这次之后今天就过关了，第 7 天再复习。";
+  if (rep) askText = repLeft > 0
+    ? "答错后补出现中：这次答对，后面还要再来 " + repLeft + " 次；这次再错，后面重新再出现 " + REPEAT_EXTRA + " 次。"
+    : "答错后补出现的最后一次：这次答对今天就过关；再错的话，后面还要再出现 " + REPEAT_EXTRA + " 次。";
   else if (S.mode === "self") askText = countdownOn() ? "先在心里说出意思，5 秒后自动出中文" : "先在心里说出意思，再看中文";
   else askText = S.mode === "keyboard" && countdownOn() ? "开始输入才开始 5 秒倒计时 · 认出 1 个意思就算过" : "认出 1 个意思就算过 · 同义说法算，相关词不算";
   if (rareActive) askText += (askText.slice(-1) === "。" ? "" : "。") +
@@ -3373,15 +3393,15 @@ function showResult(view, pos, answerText, r){
   var last = pos + 1 >= S.batch.items.length;
   var note = "";
   if (rec.remaining > 0){
-    /* 答错后还要再出现 3 次，没补满之前答对也不算过关 */
-    note = (!r.pass ? "记住它。" : "答对了。")
+    /* 每次答错后面都必须再出现 3 次；没补满之前答对也不算过关 */
+    note = (!r.pass
+      ? "记住它。这次错了，后面还要再出现 " + REPEAT_EXTRA + " 次，"
+      : "答对了。")
       + (rec.gap > 0 ? "过几个词它还会再来，" : "下一个还是它，")
       + "今天还差 " + rec.remaining + " 次补满才算过关。"
       + "错过一次，第 7 天总复习也会再见它。";
-  } else if (!r.pass){
-    note = "答错后已经再出现 " + REPEAT_EXTRA + " 次了，先算今天过关。第 7 天总复习再过一遍。";
   } else if (rec.target){
-    note = "补满了：答错后已经再出现 " + REPEAT_EXTRA + " 次，今天过关。这个词错过一次，第 7 天总复习还会再过一遍。";
+    note = "补满了：最后一次答错之后已经再出现 " + REPEAT_EXTRA + " 次，这次也答对了，今天过关。这个词错过一次，第 7 天总复习还会再过一遍。";
   } else if (rec.everWrong){
     note = "今天过关了。这个词错过一次，第 7 天总复习还会再过一遍。";
   }
@@ -3458,7 +3478,7 @@ function setupSelf(view, pos){
     document.getElementById("reveal").style.display = "none";
     var last = pos + 1 >= S.batch.items.length;
     var rep = S.batch.items[pos].rep || 0;
-    /* 首次点不认识：今天再出现 3 次；补出现期间点认识/不认识都不改变剩余次数 */
+    /* 点不认识就滚动延后：这次之后再出现 3 次，补出现时再点不认识再延 3 次 */
     var info = viewSenseInfo(view);
     var zhLabel = zhLabelFor(info);
     /* 显示哪些义项：熟词僻义开着且只会一部分时只显示不会的（勾上=这个其实会）；
@@ -3473,11 +3493,12 @@ function setupSelf(view, pos){
         return "已勾 " + checkedCount + " 个，没勾的 " + (displayed.length - checkedCount) + " 个记为不会，进待复习。";
       return "显示的意思都会了。";
     }
+    var ruleLeft = rep ? repeatState(S.batch, pos).remaining : 0;
     var rule = rep === 0
-      ? "不认识：今天再出现 " + REPEAT_EXTRA + " 次（隔约 " + REPEAT_GAP + " 个词），第 7 天复习。别骗自己。"
-      : rep < REPEAT_EXTRA
-      ? "补出现第 " + rep + "/" + REPEAT_EXTRA + " 次，之后还会来 " + (REPEAT_EXTRA - rep) + " 次补满；第 7 天复习。"
-      : "补出现最后一次，点完今天过关；第 7 天复习。";
+      ? "不认识：后面再出现 " + REPEAT_EXTRA + " 次（隔约 " + REPEAT_GAP + " 个词）；补出现时再点不认识，再延 " + REPEAT_EXTRA + " 次。第 7 天复习。别骗自己。"
+      : ruleLeft > 0
+      ? "补出现中：点认识，后面还要再来 " + ruleLeft + " 次补满；点不认识，从这次起后面再出现 " + REPEAT_EXTRA + " 次。第 7 天复习。"
+      : "补出现最后一次：点认识今天过关；点不认识，后面再出现 " + REPEAT_EXTRA + " 次。第 7 天复习。";
     if (last) rule += " 这是今天最后一个。";
     document.getElementById("self-area").innerHTML =
       (zhLabel ? '<div class="zh-label">' + esc(zhLabel) + "</div>" : "") +
